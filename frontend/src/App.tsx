@@ -123,6 +123,24 @@ function App() {
     setDdlInfo
   } = useSchemaManager({ isConnected });
 
+  // Keep API client updated with the active connection string for automatic reconnection
+  useEffect(() => {
+    if (isConnected && connectionCell) {
+      const parts = connectionCell.content.split('||');
+      const connStr = parts.length === 3
+        ? parts[2]
+        : parts.length > 1
+        ? parts.slice(1).join('||')
+        : connectionCell.content;
+      
+      if (connStr && connStr.trim()) {
+        apiClient.setActiveConnectionString(connStr.trim());
+      }
+    } else {
+      apiClient.setActiveConnectionString(null);
+    }
+  }, [isConnected, connectionCell]);
+
   // Hook up window beforeunload prompt
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {

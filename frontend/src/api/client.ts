@@ -110,7 +110,36 @@ let cachedSchema: SchemaTable[] | null = null;
 let cachedForeignKeys: ForeignKeyInfo[] = [];
 let cachedPrimaryKeys: PrimaryKeyInfo[] = [];
 
+let activeConnectionString: string | null = null;
+
+async function withAutoReconnect<T>(fn: () => Promise<T>): Promise<T> {
+  const result = await fn();
+  const resObj = result as { success?: boolean; error?: string };
+  const isNotConnected = resObj && (
+    (typeof resObj.error === 'string' && /not connected/i.test(resObj.error)) ||
+    (resObj.success === false && typeof resObj.error === 'string' && /not connected/i.test(resObj.error))
+  );
+
+  if (isNotConnected && activeConnectionString) {
+    console.warn("Detected database disconnection. Attempting automatic reconnection...");
+    try {
+      const connRes = await apiClient.connect(activeConnectionString);
+      if (connRes.success) {
+        console.info("Reconnection successful! Retrying original request...");
+        return await fn();
+      }
+    } catch (e) {
+      console.error("Automatic reconnection failed:", e);
+    }
+  }
+  return result;
+}
+
 export const apiClient = {
+  setActiveConnectionString(connStr: string | null) {
+    activeConnectionString = connStr;
+  },
+
   async getSavedConnections(): Promise<{ success: boolean; connections?: SavedConnection[]; error?: string }> {
     const res = await fetch(`${API_BASE}/saved-connections`);
     return res.json();
@@ -147,20 +176,27 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ connectionString })
     });
-    return res.json();
+    const data = await res.json();
+    if (data && data.success) {
+      activeConnectionString = connectionString;
+    }
+    return data;
   },
 
   async disconnect(): Promise<{ success: boolean }> {
     const res = await fetch(`${API_BASE}/disconnect`, {
       method: 'POST'
     });
+    activeConnectionString = null;
     this.clearSchemaCache();
     return res.json();
   },
 
   async getDbPrivileges(): Promise<DbPrivilegesResult> {
-    const res = await fetch(`${API_BASE}/db-privileges`);
-    return res.json();
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/db-privileges`);
+      return res.json();
+    });
   },
 
   async execute(
@@ -172,22 +208,23 @@ export const apiClient = {
     profile?: boolean,
     maxRows = 500
   ): Promise<ExecuteResult> {
-    const res = await fetch(`${API_BASE}/execute`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile })
-    });
-    const data = await res.json();
-    if (data && !data.error) {
-      if (sortColumn && sortDirection && sortDirection !== 'RESET') {
-        data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
-      } else {
-        data.currentSort = null;
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/execute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile })
+      });
+      const data = await res.json();
+      if (data && !data.error) {
+        if (sortColumn && sortDirection && sortDirection !== 'RESET') {
+          data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
+        } else {
+          data.currentSort = null;
+        }
       }
-    }
-    return data;
+      return data;
+    });
   },
-
 
   getSchemaCache(): SchemaTable[] | null {
     return cachedSchema;
@@ -208,37 +245,41 @@ export const apiClient = {
   },
 
   async loadSchema(): Promise<SchemaLoadResult> {
-    const res = await fetch(`${API_BASE}/schema-load`, {
-      method: 'POST'
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/schema-load`, {
+        method: 'POST'
+      });
+      const data = await res.json();
+      if (data && data.tables) {
+        cachedSchema = data.tables;
+        cachedForeignKeys = data.foreignKeys || [];
+        cachedPrimaryKeys = data.primaryKeys || [];
+      }
+      return data;
     });
-    const data = await res.json();
-    if (data && data.tables) {
-      cachedSchema = data.tables;
-      cachedForeignKeys = data.foreignKeys || [];
-      cachedPrimaryKeys = data.primaryKeys || [];
-    }
-    return data;
   },
 
   async viewDdl(tableName: string, tableType: string, schemaName: string): Promise<{ ddl?: string; error?: string }> {
-    const res = await fetch(`${API_BASE}/view-ddl`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tableName, tableType, schemaName })
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/view-ddl`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tableName, tableType, schemaName })
+      });
+      return res.json();
     });
-    return res.json();
   },
 
   async dropObject(tableName: string, tableType: string, schemaName: string): Promise<{ success: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE}/drop-object`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tableName, tableType, schemaName })
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/drop-object`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tableName, tableType, schemaName })
+      });
+      return res.json();
     });
-    return res.json();
   },
-
-
 
   async chartAggregate(payload: {
     datasetKey: string;
@@ -248,19 +289,25 @@ export const apiClient = {
     colorCol?: string;
     extraYCols?: string[];
   }): Promise<{ rows?: Record<string, unknown>[]; fields?: { name: string }[]; error?: string; elapsedMs?: number }> {
-    const res = await fetch(`${API_BASE}/chart-aggregate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/chart-aggregate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
     });
-    return res.json();
   },
 
   async setupLocalDB(): Promise<{ success: boolean; dbName?: string; driverType?: string; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/setup-local-db`, {
       method: 'POST'
     });
-    return res.json();
+    const data = await res.json();
+    if (data && data.success && data.connection) {
+      activeConnectionString = data.connection.connection_string;
+    }
+    return data;
   },
 
   // --- Projects API ---
