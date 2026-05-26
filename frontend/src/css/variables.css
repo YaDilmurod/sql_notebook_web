@@ -1,0 +1,91 @@
+:root {
+  /* ── Modern Dark Theme Palette (Neutral/Zinc aesthetics) ── */
+  --bg-app:            #171717; /* Neutral 900 */
+  --bg-surface:        #262626; /* Neutral 800 */
+  --bg-surface-hover:  #404040; /* Neutral 700 */
+  --bg-surface-inset:  #0a0a0a; /* Neutral 950 */
+
+  --border-color:      #404040; /* Neutral 700 */
+  --border-focus:      #3b82f6; /* Blue 500 */
+
+  --text-main:         #f5f5f5; /* Neutral 100 */
+  --text-muted:        #a3a3a3; /* Neutral 400 */
+  --text-subtle:       #737373; /* Neutral 500 */
+
+  --primary:           #e5e5e5; /* Neutral 200 */
+  --primary-hover:     #ffffff; /* White */
+  --primary-light:     #404040; /* Neutral 700 */
+
+  --success:           #34d399; /* Emerald 400 */
+  --success-light:     #064e3b; /* Emerald 900 */
+
+  --danger:            #f87171; /* Red 400 */
+  --danger-light:      #7f1d1d; /* Red 900 */
+
+  --warning:           #fbbf24; /* Amber 400 */
+  --warning-light:     #78350f; /* Amber 900 */
+
+  --border-radius-sm: 6px;
+  --border-radius-md: 10px;
+  --border-radius-lg: 14px;
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.5);
+
+  /* ── ERD View Palette ── */
+  --erd-table-bg:      var(--bg-surface);
+  --erd-table-border:  var(--border-color);
+  --erd-header-bg:     var(--bg-surface-hover);
+  --erd-header-text:   var(--text-main);
+  --erd-col-text:      var(--text-main);
+  --erd-type-text:     var(--primary);
+  --erd-null-text:     var(--text-subtle);
+  --erd-row-alt:       var(--bg-surface-inset);
+  --erd-rel-color:     var(--text-muted);
+  --erd-shadow:        #000;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Custom Scrollbar ── */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-color);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-subtle);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+
+

@@ -1,0 +1,873 @@
+import React, { useState, useEffect } from 'react';
+import type { CellData } from '../types';
+import { apiClient } from '../api/client';
+import type { SavedConnection, DbPrivilegesResult } from '../api/client';
+import Modal from './ui/Modal';
+import Dropdown from './ui/Dropdown';
+import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { Database, Plus, Edit3, Trash2, Plug, Unplug, Loader2, AlertCircle, Sparkles, Shield, Search } from 'lucide-react';
+
+interface ConnectionPanelProps {
+  connectionCell: CellData | undefined;
+  updateCell: (id: string, updater: (cell: CellData) => CellData) => void;
+  isConnected: boolean;
+  setIsConnected: (connected: boolean) => void;
+  dbName: string;
+  setDbName: (name: string) => void;
+  onConnectionSaved?: (newDriver: string, newConnId: number | 'new', newConnStr: string) => void;
+}
+
+function parseConnStr(cs: string) {
+  let host = 'localhost', port = '5432', database = 'postgres', user = 'postgres', password = '';
+  if (!cs) return { host, port, database, user, password };
+  const m = cs.match(/postgres(?:ql)?:\/\/([^:]+)(?::([^@]*))?@([^:]+)(?::(\d+))?\/(.+)/);
+  if (m) {
+    user = m[1] || 'postgres';
+    password = m[2] || '';
+    host = m[3] || 'localhost';
+    port = m[4] || '5432';
+    database = m[5] || 'postgres';
+  }
+  return { host, port, database, user, password };
+}
+
+function composeConnStr(host: string, port: string, database: string, user: string, password: string) {
+  return `postgres://${user}${password ? ':'+password : ''}@${host}:${port}/${database}`;
+}
+
+const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
+  connectionCell,
+  updateCell,
+  isConnected,
+  setIsConnected,
+  dbName,
+  setDbName,
+  onConnectionSaved
+}) => {
+  const toast = useToast();
+  const { confirm } = useConfirm();
+  
+  // Extract initial values directly
+  const { initialDriver, initialConnId, initialConn } = React.useMemo(() => {
+    if (!connectionCell) {
+      return { initialDriver: 'postgres', initialConnId: 'new' as const, initialConn: '' };
+    }
+    const parts = connectionCell.content.split('||');
+    let driverVal = 'postgres';
+    let idVal: number | 'new' = 'new';
+    let connVal = connectionCell.content;
+
+    if (parts.length === 3) {
+      driverVal = parts[0];
+      idVal = parts[1] === 'new' ? 'new' : (parts[1] ? parseInt(parts[1], 10) : 'new');
+      connVal = parts[2];
+    } else if (parts.length > 1) {
+      driverVal = parts[0];
+      connVal = parts.slice(1).join('||');
+    }
+    return { initialDriver: driverVal, initialConnId: idVal, initialConn: connVal };
+  }, [connectionCell]);
+
+  const [driver, setDriver] = useState(initialDriver);
+  const [connStr, setConnStr] = useState(initialConn);
+  const [connName, setConnName] = useState('');
+  const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
+  const [selectedConnId, setSelectedConnId] = useState<number | 'new'>(initialConnId);
+  
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [prevInitial, setPrevInitial] = useState({
+    driver: initialDriver,
+    connId: initialConnId,
+    conn: initialConn
+  });
+
+  if (
+    initialDriver !== prevInitial.driver ||
+    initialConnId !== prevInitial.connId ||
+    initialConn !== prevInitial.conn
+  ) {
+    setPrevInitial({
+      driver: initialDriver,
+      connId: initialConnId,
+      conn: initialConn
+    });
+    setDriver(initialDriver);
+    setConnStr(initialConn);
+    setSelectedConnId(initialConnId);
+    if (initialConnId === 'new') {
+      setConnName('');
+    } else {
+      const saved = savedConnections.find(c => c.id === initialConnId);
+      if (saved) {
+        setConnName(saved.name);
+      }
+    }
+  }
+
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalHost, setModalHost] = useState('localhost');
+  const [modalPort, setModalPort] = useState('5432');
+  const [modalDb, setModalDb] = useState('postgres');
+  const [modalUser, setModalUser] = useState('postgres');
+  const [modalPass, setModalPass] = useState('');
+  const [isTesting, setIsTesting] = useState(false);
+  const [testingStatus, setTestingStatus] = useState<{ success: boolean; message: string } | null>(null);
+
+  // Privileges Modal State
+  const [isPrivModalOpen, setIsPrivModalOpen] = useState(false);
+  const [privData, setPrivData] = useState<DbPrivilegesResult | null>(null);
+  const [privLoading, setPrivLoading] = useState(false);
+  const [privTab, setPrivTab] = useState<'schema' | 'relation'>('relation');
+  const [privSearch, setPrivSearch] = useState('');
+
+  const handleOpenPrivileges = async () => {
+    setPrivLoading(true);
+    setIsPrivModalOpen(true);
+    try {
+      const res = await apiClient.getDbPrivileges();
+      if (res.success) {
+        setPrivData(res);
+      } else {
+        toast.error('Failed to load privileges: ' + (res.error || 'Unknown error'));
+        setIsPrivModalOpen(false);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error('Failed to load privileges: ' + msg);
+      setIsPrivModalOpen(false);
+    } finally {
+      setPrivLoading(false);
+    }
+  };
+
+  const loadSavedConnections = React.useCallback(async () => {
+    try {
+      const res = await apiClient.getSavedConnections();
+      if (res.success && res.connections) {
+        setSavedConnections(res.connections);
+      }
+    } catch (err) {
+      console.error('Failed to load saved connections', err);
+    }
+  }, []);
+
+  // Load saved connections on mount and sync initial connection name
+  useEffect(() => {
+    let active = true;
+    apiClient.getSavedConnections()
+      .then((res) => {
+        if (active && res.success && res.connections) {
+          setSavedConnections(res.connections);
+          if (initialConnId !== 'new') {
+            const saved = res.connections.find(c => c.id === initialConnId);
+            if (saved) {
+              setConnName(saved.name);
+            }
+          }
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load saved connections', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialConnId]);
+
+  const saveContent = (newDriver: string, newConnId: number | 'new', newConn: string) => {
+    if (onConnectionSaved) {
+      onConnectionSaved(newDriver, newConnId, newConn);
+    } else if (connectionCell) {
+      updateCell(connectionCell.id, c => ({ ...c, content: `${newDriver}||${newConnId}||${newConn}` }));
+    }
+  };
+
+  const handleSelectSaved = (val: number | 'new') => {
+    if (val === 'new') {
+      setSelectedConnId('new');
+      setConnName('');
+      setConnStr('');
+      saveContent(driver, 'new', '');
+    } else {
+      setSelectedConnId(val);
+      const saved = savedConnections.find(c => c.id === val);
+      if (saved) {
+        setDriver(saved.driver);
+        setConnStr(saved.connection_string);
+        setConnName(saved.name);
+        saveContent(saved.driver, val, saved.connection_string);
+      }
+    }
+  };
+
+  const handleSaveAndConnect = async (customStr?: string, customName?: string) => {
+    const cStr = customStr || connStr;
+    const cName = customName || connName;
+    
+    if (!cStr.trim()) {
+      toast.error('Connection parameters are not configured.');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg('');
+    
+    try {
+      let finalConnId = selectedConnId;
+      if (selectedConnId === 'new' && cName.trim()) {
+        const saveRes = await apiClient.saveConnection(cName, driver, cStr);
+        if (saveRes.success && saveRes.connection) {
+          await loadSavedConnections();
+          setSelectedConnId(saveRes.connection.id);
+          finalConnId = saveRes.connection.id;
+        }
+      }
+
+      saveContent(driver, finalConnId, cStr);
+
+      const res = await apiClient.connect(cStr);
+      if (res.success) {
+        setIsConnected(true);
+        setDbName(res.dbName || '');
+        setConnStr(cStr);
+        toast.success(`Connected to database "${res.dbName || 'postgres'}"`);
+      } else {
+        setErrorMsg(res.error || 'Connection failed');
+        toast.error(`Connection failed: ${res.error || 'Unknown error'}`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg(msg);
+      toast.error(`Connection failed: ${msg}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSetupLocalDB = async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await apiClient.setupLocalDB();
+      if (res.success && res.dbName) {
+        setIsConnected(true);
+        setDbName(res.dbName);
+        if (res.connection) {
+          await loadSavedConnections();
+          setSelectedConnId(res.connection.id);
+          setConnName(res.connection.name);
+          setConnStr(res.connection.connection_string);
+          saveContent(res.connection.driver, res.connection.id, res.connection.connection_string);
+        }
+        toast.success(`Successfully set up and connected to "${res.dbName}"! Created sample tables and mock data.`);
+      } else {
+        setErrorMsg(res.error || 'Failed to setup local database');
+        toast.error(`Setup failed: ${res.error || 'Unknown error'}`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg(msg);
+      toast.error(`Setup failed: ${msg}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setLoading(true);
+    try {
+      await apiClient.disconnect();
+      setIsConnected(false);
+      setDbName('');
+      saveContent(driver, 'new', '');
+      toast.success("Disconnected from database");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(err);
+      toast.error(`Disconnect failed: ${msg}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openConfigModal = () => {
+    const p = parseConnStr(connStr);
+    setConnName('');
+    setModalHost(p.host);
+    setModalPort(p.port);
+    setModalDb(p.database);
+    setModalUser(p.user);
+    setModalPass(p.password);
+    setTestingStatus(null);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = () => {
+    if (selectedConnId === 'new') return;
+    const saved = savedConnections.find(c => c.id === selectedConnId);
+    if (!saved) return;
+    const p = parseConnStr(saved.connection_string);
+    setConnName(saved.name);
+    setModalHost(p.host);
+    setModalPort(p.port);
+    setModalDb(p.database);
+    setModalUser(p.user);
+    setModalPass(p.password);
+    setTestingStatus(null);
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteConnection = async () => {
+    if (selectedConnId === 'new') return;
+    const confirmed = await confirm({
+      title: 'Delete Connection',
+      message: 'Are you sure you want to delete this saved connection?',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      isDanger: true
+    });
+    if (!confirmed) return;
+    
+    setLoading(true);
+    try {
+      const res = await apiClient.deleteConnection(selectedConnId as number);
+      if (res.success) {
+        toast.success('Connection deleted successfully');
+        await loadSavedConnections();
+        setSelectedConnId('new');
+        setConnName('');
+        setConnStr('');
+        saveContent(driver, 'new', '');
+      } else {
+        toast.error('Failed to delete connection: ' + (res.error || 'Unknown error'));
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error('Failed to delete connection: ' + msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTestConnection = async () => {
+    const tempStr = composeConnStr(modalHost, modalPort, modalDb, modalUser, modalPass);
+    if (!tempStr.trim()) {
+      toast.error('Connection parameters are not configured.');
+      return;
+    }
+    setIsTesting(true);
+    setTestingStatus(null);
+    try {
+      const res = await apiClient.connect(tempStr);
+      if (res.success) {
+        setTestingStatus({ success: true, message: 'Successfully connected!' });
+        toast.success(`Successfully connected to "${res.dbName || 'postgres'}"!`);
+      } else {
+        setTestingStatus({ success: false, message: res.error || 'Connection failed.' });
+        toast.error(`Connection failed: ${res.error || 'Unknown error'}`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTestingStatus({ success: false, message: msg });
+      toast.error(`Connection failed: ${msg}`);
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
+  const handleModalSave = async () => {
+    const newStr = composeConnStr(modalHost, modalPort, modalDb, modalUser, modalPass);
+    setIsModalOpen(false);
+    
+    if (selectedConnId === 'new') {
+      setConnStr(newStr);
+      handleSaveAndConnect(newStr, connName || 'Local Connection');
+    } else {
+      setLoading(true);
+      setErrorMsg('');
+      try {
+        const updateRes = await apiClient.updateConnection(selectedConnId as number, connName || 'Connection', driver, newStr);
+        if (updateRes.success && updateRes.connection) {
+          toast.success(`Connection "${connName}" updated successfully`);
+          await loadSavedConnections();
+          
+          const res = await apiClient.connect(newStr);
+          if (res.success) {
+            setIsConnected(true);
+            setDbName(res.dbName || '');
+            setConnStr(newStr);
+            saveContent(driver, selectedConnId, newStr);
+            toast.success(`Connected to database "${res.dbName || 'postgres'}"`);
+          } else {
+            setErrorMsg(res.error || 'Connection failed');
+            toast.error(`Connection failed: ${res.error || 'Unknown error'}`);
+          }
+        } else {
+          setErrorMsg(updateRes.error || 'Failed to update connection');
+          toast.error(`Update failed: ${updateRes.error || 'Unknown error'}`);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setErrorMsg(msg);
+        toast.error(`Update failed: ${msg}`);
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
+  if (isConnected) {
+    let hostPortText = 'localhost:5432';
+    if (connStr) {
+      try {
+        const urlMatch = connStr.match(/@([^/]+)/);
+        if (urlMatch) hostPortText = urlMatch[1];
+      } catch {
+        /* ignore invalid URL */
+      }
+    }
+    
+    return (
+      <div className="sidebar-conn-panel connected">
+        <div className="sidebar-conn-status">
+          <Database size={16} className="conn-icon text-success" />
+          <div className="conn-details">
+            <span className="conn-name">{connName || dbName || 'Connected Database'}</span>
+            <span className="conn-host">{hostPortText}</span>
+          </div>
+          <button
+            className="btn-conn-privileges"
+            onClick={handleOpenPrivileges}
+            disabled={loading || privLoading}
+            title="View Credentials Permissions"
+            style={{ marginRight: '6px' }}
+          >
+            {privLoading ? <Loader2 size={14} className="spin" /> : <Shield size={14} />}
+          </button>
+          <button
+            className="btn-conn-disconnect"
+            onClick={handleDisconnect}
+            disabled={loading}
+            title="Disconnect Connection"
+          >
+            {loading ? <Loader2 size={14} className="spin" /> : <Unplug size={14} />}
+          </button>
+        </div>
+
+        <Modal
+          id="privileges-modal"
+          isOpen={isPrivModalOpen}
+          onClose={() => setIsPrivModalOpen(false)}
+          title="Database Credentials Permissions"
+          icon={<Shield size={16} style={{ color: 'var(--success)' }} />}
+          size="lg"
+          footer={
+            <div style={{ display: 'flex', width: '100%', justifyContent: 'flex-end' }}>
+              <button 
+                className="conn-modal-cancel-btn" 
+                onClick={() => setIsPrivModalOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Metadata */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: 'var(--bg-surface-inset)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--border-radius-sm)',
+              padding: '10px 14px',
+              fontSize: '13px'
+            }}>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Connected User: </span>
+                <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+                  {privData?.currentUser || '...'}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Database: </span>
+                <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+                  {privData?.currentDatabase || '...'}
+                </strong>
+              </div>
+            </div>
+
+            {/* Tabs */}
+            <div style={{
+              display: 'flex',
+              borderBottom: '1px solid var(--border-color)',
+              gap: '8px'
+            }}>
+              <button
+                onClick={() => setPrivTab('relation')}
+                style={{
+                  padding: '8px 16px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderBottom: privTab === 'relation' ? '2px solid var(--success)' : '2px solid transparent',
+                  color: privTab === 'relation' ? 'var(--text-main)' : 'var(--text-muted)',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Relation Permissions (Tables/Views)
+              </button>
+              <button
+                onClick={() => setPrivTab('schema')}
+                style={{
+                  padding: '8px 16px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderBottom: privTab === 'schema' ? '2px solid var(--success)' : '2px solid transparent',
+                  color: privTab === 'schema' ? 'var(--text-main)' : 'var(--text-muted)',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Schema Permissions
+              </button>
+            </div>
+
+            {/* Search bar for relations */}
+            {privTab === 'relation' && (
+              <div className="project-search-container" style={{ marginBottom: 0 }}>
+                <Search size={16} style={{ color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search tables/views..."
+                  value={privSearch}
+                  onChange={(e) => setPrivSearch(e.target.value)}
+                  className="project-search-input"
+                />
+              </div>
+            )}
+
+            {/* Content */}
+            <div style={{ maxHeight: '400px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-sm)' }}>
+              {privLoading ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '120px', color: 'var(--text-muted)', gap: '8px' }}>
+                  <Loader2 size={16} className="spin" />
+                  <span>Loading privileges...</span>
+                </div>
+              ) : privTab === 'schema' ? (
+                /* Schema Privileges Table */
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}>
+                      <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)' }}>Schema Name</th>
+                      <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>USAGE</th>
+                      <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>CREATE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {privData?.schemas && privData.schemas.length > 0 ? (
+                      privData.schemas.map((s, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)', background: idx % 2 === 0 ? 'transparent' : 'var(--bg-surface-inset)' }}>
+                          <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>{s.schema_name}</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'center', color: s.has_usage ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold' }}>
+                            {s.has_usage ? '✓' : '✗'}
+                          </td>
+                          <td style={{ padding: '8px 12px', textAlign: 'center', color: s.has_create ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold' }}>
+                            {s.has_create ? '✓' : '✗'}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={3} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          No schemas found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                /* Relation Privileges Table */
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                    <thead>
+                      <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)' }}>Relation</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)' }}>Type</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>SELECT</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>INSERT</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>UPDATE</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>DELETE</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>TRUNCATE</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>REFERENCES</th>
+                        <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>TRIGGER</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const filtered = (privData?.relations || []).filter(r => 
+                          `${r.schema_name}.${r.relation_name}`.toLowerCase().includes(privSearch.toLowerCase())
+                        );
+                        if (filtered.length > 0) {
+                          return filtered.map((r, idx) => {
+                            let typeColor = '#3b82f6'; // table
+                            if (r.relation_type === 'view') typeColor = '#a855f7';
+                            else if (r.relation_type === 'materialized_view') typeColor = '#6366f1';
+                            else if (r.relation_type === 'foreign_table') typeColor = '#f59e0b';
+
+                            return (
+                              <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)', background: idx % 2 === 0 ? 'transparent' : 'var(--bg-surface-inset)' }}>
+                                <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>{r.schema_name}.</span>{r.relation_name}
+                                </td>
+                                <td style={{ padding: '8px 12px' }}>
+                                  <span style={{
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    background: `color-mix(in srgb, ${typeColor} 15%, transparent)`,
+                                    color: typeColor,
+                                    border: `1px solid color-mix(in srgb, ${typeColor} 30%, transparent)`,
+                                    fontWeight: 600,
+                                    textTransform: 'uppercase'
+                                  }}>
+                                    {r.relation_type.replace('_', ' ')}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_select ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_select ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_insert ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_insert ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_update ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_update ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_delete ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_delete ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_truncate ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_truncate ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_reference ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_reference ? '✓' : '-'}</td>
+                                <td style={{ padding: '8px 12px', textAlign: 'center', color: r.can_trigger ? 'var(--success)' : 'var(--text-subtle)' }}>{r.can_trigger ? '✓' : '-'}</td>
+                              </tr>
+                            );
+                          });
+                        }
+                        return (
+                          <tr>
+                            <td colSpan={9} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                              No matching relations found.
+                            </td>
+                          </tr>
+                        );
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </Modal>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sidebar-conn-panel disconnected">
+      <div className="sidebar-conn-header">
+        <Database size={14} />
+        <span>Database Connection</span>
+      </div>
+      
+      <div className="sidebar-conn-form">
+        <div className="form-group">
+          <Dropdown<number | 'new'>
+            options={[
+              { value: 'new', label: '-- Select Connection --' },
+              ...savedConnections.map(c => ({ value: c.id, label: c.name }))
+            ]}
+            value={selectedConnId}
+            onChange={handleSelectSaved}
+            style={{ width: '100%' }}
+          />
+        </div>
+
+        <div className="sidebar-conn-actions">
+          {selectedConnId === 'new' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+              <button
+                className="btn-sidebar-conn primary"
+                onClick={openConfigModal}
+                title="Configure Connection Parameters"
+                style={{ width: '100%' }}
+              >
+                <Plus size={14} />
+                Configure Connection
+              </button>
+              <button
+                className="btn-sidebar-conn secondary"
+                onClick={handleSetupLocalDB}
+                disabled={loading}
+                title="Quickly set up a local test database"
+                style={{
+                  width: '100%',
+                  background: 'color-mix(in srgb, var(--success) 8%, var(--bg-surface-hover))',
+                  borderColor: 'color-mix(in srgb, var(--success) 30%, var(--border-color))',
+                  color: 'var(--success)',
+                  fontWeight: 600
+                }}
+              >
+                {loading ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+                {loading ? 'Setting up...' : 'Quick Setup Local DB'}
+              </button>
+            </div>
+          ) : (
+            <div className="btn-group-row">
+              <button
+                className="btn-sidebar-conn primary"
+                onClick={() => handleSaveAndConnect()}
+                disabled={loading}
+                title="Connect to Database"
+              >
+                {loading ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
+                Connect
+              </button>
+              <button
+                className="btn-sidebar-conn icon"
+                onClick={openEditModal}
+                disabled={loading}
+                title="Edit Saved Connection"
+              >
+                <Edit3 size={14} />
+              </button>
+              <button
+                className="btn-sidebar-conn icon danger"
+                onClick={handleDeleteConnection}
+                disabled={loading}
+                title="Delete Saved Connection"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {errorMsg && (
+          <div className="sidebar-conn-error">
+            <AlertCircle size={12} />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+      </div>
+
+      <Modal
+        id="connection-modal"
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={selectedConnId === 'new' ? 'Configure PostgreSQL Connection' : 'Edit Saved Connection'}
+        size="md"
+        footer={
+          <div style={{ display: 'flex', width: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: '12px', marginTop: 16 }}>
+            {testingStatus && (
+              <span className={`conn-modal-test-result ${testingStatus.success ? 'test-success' : 'test-error'}`} style={{ marginRight: 'auto' }}>
+                {testingStatus.success ? '✓' : '✗'} {testingStatus.message}
+              </span>
+            )}
+            <button 
+              className="conn-modal-test-btn" 
+              onClick={handleTestConnection}
+              disabled={isTesting || loading}
+            >
+              {isTesting ? <Loader2 size={14} className="spin" style={{ display: 'inline-block', marginRight: '6px' }} /> : null}
+              {isTesting ? 'Testing...' : 'Test Connection'}
+            </button>
+            <button 
+              className="conn-modal-save-btn" 
+              onClick={handleModalSave}
+              disabled={isTesting || loading}
+              style={{ marginLeft: 0 }}
+            >
+              Save & Connect
+            </button>
+          </div>
+        }
+      >
+
+        
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 24px' }}>
+          <div className="block-field" style={{ gridColumn: '1 / -1' }}>
+            <label className="block-label">Connection Name</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="e.g. Local Database" 
+              value={connName}
+              onChange={(e) => setConnName(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div className="block-field">
+            <label className="block-label">Host</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="localhost" 
+              value={modalHost}
+              onChange={(e) => setModalHost(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div className="block-field">
+            <label className="block-label">Port</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="5432" 
+              value={modalPort}
+              onChange={(e) => setModalPort(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+          
+          <div className="block-field" style={{ gridColumn: '1 / -1' }}>
+            <label className="block-label">Database</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="postgres" 
+              value={modalDb}
+              onChange={(e) => setModalDb(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div className="block-field">
+            <label className="block-label">User</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="postgres" 
+              value={modalUser}
+              onChange={(e) => setModalUser(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div className="block-field">
+            <label className="block-label">Password</label>
+            <input 
+              type="text" 
+              className="conn-input" 
+              placeholder="password" 
+              value={modalPass}
+              onChange={(e) => setModalPass(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+};
+
+export default React.memo(ConnectionPanel);

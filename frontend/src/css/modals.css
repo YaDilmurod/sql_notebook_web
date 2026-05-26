@@ -1,0 +1,474 @@
+/* ── FK Preview Modal ── */
+@keyframes fkModalFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.sqlnb-fk-empty {
+  padding: 24px;
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+}
+
+.sqlnb-fk-table-wrap {
+  overflow: auto;
+}
+
+.sqlnb-fk-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+
+.sqlnb-fk-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 0 var(--border-color);
+  z-index: 2;
+}
+
+.sqlnb-fk-table th {
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  border-bottom: 2px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.sqlnb-fk-th-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sqlnb-fk-th-type {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-family: var(--font-mono);
+}
+
+.sqlnb-fk-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.sqlnb-fk-table tbody tr:nth-child(even) {
+  background: var(--bg-surface-hover);
+}
+
+.sqlnb-fk-table tbody tr:hover {
+  background: var(--primary-light);
+}
+
+.sqlnb-fk-table .null-val {
+  color: var(--text-subtle);
+  font-style: italic;
+}
+
+/* FK cell links inside the modal */
+.sqlnb-fk-modal-content td {
+  position: relative;
+}
+
+.sqlnb-fk-modal-content td:hover .sqlnb-fk-cell-link {
+  display: inline-flex;
+}
+
+.sqlnb-fk-modal-content .sqlnb-fk-cell-link:hover {
+  background: var(--primary);
+  color: var(--bg-surface-inset);
+  border-color: var(--primary);
+}
+
+
+
+/* ── Connection Modal (inner field styles) ── */
+
+.conn-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.conn-modal-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: 0.3px;
+}
+
+.conn-modal-field input {
+  padding: 9px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-main);
+  background: var(--bg-surface);
+  outline: none;
+  transition: all 0.2s;
+}
+
+.conn-modal-field input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.conn-modal-field input::placeholder {
+  color: var(--text-subtle);
+  font-family: var(--font-sans);
+}
+
+.conn-modal-row {
+  display: flex;
+  gap: 12px;
+}
+
+.conn-modal-row .conn-modal-field {
+  flex: 1;
+}
+
+.conn-modal-row .conn-modal-field.field-sm {
+  flex: 0 0 100px;
+}
+
+.conn-modal-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.conn-modal-divider::before,
+.conn-modal-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+
+.conn-modal-test-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  transition: all 0.15s;
+}
+
+.conn-modal-test-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.conn-modal-test-result {
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conn-modal-test-result.test-success {
+  color: var(--success);
+}
+
+.conn-modal-test-result.test-error {
+  color: var(--danger);
+}
+
+.conn-modal-save-btn {
+  margin-left: auto;
+  padding: 8px 20px;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  background: var(--primary);
+  color: var(--bg-surface-inset);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  transition: all 0.15s;
+}
+
+.conn-modal-save-btn:hover {
+  background: var(--primary-hover);
+}
+
+.conn-modal-cancel-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  transition: all 0.15s;
+}
+
+.conn-modal-cancel-btn:hover {
+  background: var(--bg-surface-inset);
+  color: var(--text-main);
+}
+
+/* Save-to-connections checkbox in modal footer */
+.conn-modal-save-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  margin-left: auto;
+  transition: color 0.15s;
+}
+
+.conn-modal-save-check:hover {
+  color: var(--text-main);
+}
+
+.conn-modal-save-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 0;
+}
+
+.conn-modal-save-check span {
+  white-space: nowrap;
+}
+
+/* SQL Editor Textarea Scrollbar Hiding */
+.sqlnb-editor-textarea { scrollbar-width: none; }
+.sqlnb-editor-textarea::-webkit-scrollbar { display: none; }
+
+
+
+/* ── Project Selector Modal ── */
+.project-selector-container {
+  display: flex;
+  flex-direction: column;
+  height: 50vh;
+  min-height: 350px;
+}
+
+.project-search-container {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface-inset);
+  padding: 8px 12px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.2s;
+}
+
+.project-search-container:focus-within {
+  border-color: var(--primary);
+}
+
+.project-search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.project-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  cursor: default;
+  user-select: none;
+}
+
+.project-info-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.project-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+
+
+.project-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-info-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+
+
+.project-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+  opacity: 0.5;
+  margin-left: 8px;
+}
+
+.project-item:hover .project-delete-btn {
+  opacity: 1;
+}
+
+.project-delete-btn:hover {
+  color: var(--danger);
+  background: var(--danger-light);
+  border-color: var(--danger);
+}
+
+.project-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  color: var(--text-muted);
+  gap: 12px;
+}
+
+.project-selector-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+
+
+/* ── Keyboard Shortcuts Modal Styles ── */
+kbd {
+  background-color: var(--bg-surface-hover);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.shortcuts-container {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.shortcuts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcuts-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+}
+
+.shortcuts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px dashed rgba(64, 64, 64, 0.3);
+}
+
+.shortcuts-row:last-child {
+  border-bottom: none;
+}
+
+.shortcuts-action {
+  color: var(--text-main);
+}
+
+.shortcuts-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+
+

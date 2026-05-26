@@ -1,0 +1,569 @@
+/* ── Cell Structure ── */
+.cell {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+  overflow: visible;
+}
+
+/* Cell Toolbar */
+.cell-toolbar {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  background-color: var(--bg-surface-hover);
+  border-bottom: 1px solid var(--border-color);
+  border-top-left-radius: var(--border-radius-md);
+  border-top-right-radius: var(--border-radius-md);
+}
+
+.cell-badge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Active Cell navigation border highlight */
+.cell.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(229, 229, 229, 0.15);
+}
+
+.cell.active .cell-toolbar {
+  background-color: var(--bg-surface-hover);
+  border-bottom-color: var(--primary);
+}
+
+/* Interactive Cell Name Display (matches project name style) */
+.cell-name-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--border-radius-sm);
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  user-select: none;
+}
+
+.cell-name-display:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+}
+
+
+/* ── Shared Component Content Layout ── */
+/* Note: inner block-toolbars were removed in the layout unification.
+   All action buttons and status indicators now live in .cell-toolbar. */
+
+.block-body {
+  padding: 16px;
+  background: var(--bg-surface);
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+.block-body-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ── Block Label ── */
+.block-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.block-field {
+  margin-bottom: 12px;
+}
+
+.cell-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-icon, .btn-action {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.1s ease;
+  gap: 6px;
+}
+
+.btn-icon:hover, .btn-action:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--text-muted);
+  color: var(--text-main);
+}
+
+.btn-icon:active, .btn-action:active {
+  background-color: var(--bg-surface-inset);
+  border-color: var(--primary);
+  color: var(--primary-hover);
+  transform: scale(0.95);
+}
+
+.btn-run {
+  border-color: var(--border-color);
+  color: var(--primary);
+}
+
+.btn-run:hover {
+  background-color: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary-hover);
+}
+
+.btn-delete:hover {
+  background-color: var(--danger-light);
+  color: var(--danger);
+}
+
+.btn-run-all {
+  background-color: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: var(--success);
+  cursor: pointer;
+  padding: 5px 12px;
+  border-radius: var(--border-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.btn-run-all:hover {
+  background-color: var(--success);
+  border-color: var(--success);
+  color: var(--bg-app);
+}
+
+.btn-run-all:active {
+  transform: scale(0.95);
+}
+
+.btn-run-all:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+/* ── Content Areas ── */
+.cell-content {
+  position: relative;
+}
+
+/* Markdown Edit / View */
+.md-editor textarea, .sql-editor textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 16px;
+  border: none;
+  background: transparent;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-main);
+  outline: none;
+}
+
+.md-preview {
+  padding: 20px 24px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.md-preview h1, .md-preview h2, .md-preview h3 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.md-preview h1 { font-size: 1.8em; margin-top: 0; }
+.md-preview p { margin-bottom: 1em; }
+.md-preview code { 
+  font-family: var(--font-mono); 
+  font-size: 0.9em; 
+  background: var(--bg-surface-inset); 
+  padding: 2px 6px; 
+  border-radius: 4px; 
+}
+.md-preview pre {
+  background: var(--bg-surface-inset);
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin-bottom: 1em;
+}
+
+/* Markdown Tables */
+.md-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1em;
+  font-size: 14px;
+}
+.md-preview th, .md-preview td {
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+  text-align: left;
+}
+.md-preview th {
+  background-color: var(--bg-surface-hover);
+  font-weight: 600;
+  color: var(--text-main);
+}
+.md-preview tr:nth-child(even) {
+  background-color: var(--bg-surface-inset);
+}
+.md-preview tr:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+/* Connection Block */
+.conn-form {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.conn-row {
+  display: flex;
+  gap: 12px;
+}
+.conn-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text-main);
+  background: var(--bg-surface);
+  transition: all 0.2s;
+  outline: none;
+}
+.conn-input:focus { 
+  border-color: var(--primary); 
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+.conn-driver-select {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  background: var(--bg-surface-inset);
+  outline: none;
+  cursor: pointer;
+  min-width: 120px;
+  transition: border-color 0.2s;
+}
+.conn-driver-select:focus {
+  border-color: var(--primary);
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--bg-app);
+  border: none;
+  padding: 10px 20px;
+  font-weight: 600;
+}
+.btn-primary:hover { background-color: var(--primary-hover); }
+
+.btn-danger {
+  background-color: var(--danger);
+  color: var(--bg-app);
+  border: none;
+  padding: 10px 20px;
+  font-weight: 600;
+}
+.btn-danger:hover {
+  opacity: 0.9;
+}
+
+
+
+/* ── Add Cell Bar ── */
+.add-cell-bar {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.add-cell-bar:hover { opacity: 1; }
+
+.btn-add {
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-color);
+  color: var(--text-muted);
+  padding: 8px 16px;
+  border-radius: var(--border-radius-md);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.btn-add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+@keyframes spin { 100% { transform: rotate(360deg); } }
+.spin { animation: spin 1s linear infinite; }
+
+/* ── Insert Cell Divider ── */
+.insert-cell-divider {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -12px 0;
+  z-index: 5;
+}
+
+.insert-cell-line {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  height: 1px;
+  background: var(--border-color);
+  border-radius: 1px;
+  transition: all 0.2s ease;
+  transition-delay: 0.3s;
+}
+
+.insert-cell-buttons {
+  display: flex;
+  opacity: 0;
+  visibility: hidden;
+  gap: 6px;
+  z-index: 6;
+  background: var(--bg-app);
+  padding: 0 8px;
+  transition: all 0.2s ease;
+  transition-delay: 0.3s;
+}
+
+.insert-cell-divider:hover .insert-cell-line {
+  background: var(--primary);
+  height: 2px;
+  left: 10%;
+  right: 10%;
+  transition-delay: 0s;
+}
+
+.insert-cell-divider:hover .insert-cell-buttons {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.btn-insert {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.btn-insert:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+/* Disabled button state */
+button:disabled,
+button[disabled] {
+  opacity: 0.4 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+}
+
+
+
+/* ── Custom Markdown Editor ── */
+.md-editor-container {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-bottom-left-radius: var(--border-radius-md);
+  border-bottom-right-radius: var(--border-radius-md);
+}
+
+.md-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--bg-surface-hover);
+  border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.md-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.md-toolbar-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--border-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.1s ease;
+}
+
+.md-toolbar-btn:hover {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+.md-toolbar-btn:active {
+  transform: scale(0.95);
+  background-color: var(--bg-surface-inset);
+}
+
+.md-toolbar-separator {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border-color);
+  margin: 0 4px;
+}
+
+.md-editor-tabs {
+  display: flex;
+  background: var(--bg-surface-inset);
+  border-radius: var(--border-radius-sm);
+  padding: 2px;
+  border: 1px solid var(--border-color);
+  margin-left: auto;
+}
+
+.md-tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.md-tab-btn:hover {
+  color: var(--text-main);
+}
+
+.md-tab-btn.active {
+  background: var(--bg-surface-hover);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.md-editor-textarea {
+  min-height: 120px;
+  padding: 16px 20px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-main);
+  resize: vertical;
+  width: 100%;
+}
+
+.md-editor-preview {
+  min-height: 120px;
+  padding: 16px 20px;
+  background: transparent;
+  color: var(--text-main);
+  overflow-y: auto;
+}
+
+/* List formatting for markdown previews and editors */
+.md-preview ul, .md-editor-contenteditable ul {
+  list-style-type: disc;
+  margin-left: 20px;
+  margin-bottom: 1em;
+  padding-left: 0;
+}
+.md-preview li, .md-editor-contenteditable li {
+  margin-bottom: 0.25em;
+}
+
+/* Notion-style contenteditable editor styling */
+.md-editor-contenteditable {
+  min-height: 120px;
+  padding: 16px 20px;
+  background: transparent;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-main);
+}
+
+.md-editor-contenteditable h1, .md-editor-contenteditable h2, .md-editor-contenteditable h3 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.md-editor-contenteditable h1 { font-size: 1.8em; margin-top: 0; }
+.md-editor-contenteditable p { margin-bottom: 1em; }
+
+
+

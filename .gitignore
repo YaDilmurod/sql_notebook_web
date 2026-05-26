@@ -1,0 +1,44 @@
+# Dependency directories
+node_modules/
+
+# Build outputs
+dist/
+build/
+.yarn/
+!.yarn/releases
+
+# IDEs and Editors
+.vscode/
+!.vscode/launch.json
+!.vscode/*.code-snippets
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Logs and databases
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# SQL Notebook Web local storage (SENSITIVE CREDENTIALS & NOTEBOOKS)
+backend/connections.db
+backend/projects/
+.chrome_profile/
+
+# Local reports
+reports/
+
+# Local environment configs
+.env
+.env.*
+!.env.example

@@ -1,0 +1,114 @@
+import React from 'react';
+import { CELL_TYPES } from '../types';
+import type { CellData, CellType } from '../types';
+import CellWrapper from './cells/CellWrapper';
+
+interface NotebookProps {
+  cells: CellData[];
+  setCells: React.Dispatch<React.SetStateAction<CellData[]>>;
+  updateCell: (id: string, updater: (cell: CellData) => CellData) => void;
+  isConnected: boolean;
+  saveHistorySnapshot: () => void;
+  onPreviewTable: (tableName: string) => void;
+  executeCell: (cellId: string) => Promise<void>;
+  activeCellId: string | null;
+  setActiveCellId: (id: string | null) => void;
+}
+
+const INSERTABLE_TYPES: CellType[] = ['sql', 'information', 'chart', 'summary'];
+
+const Notebook: React.FC<NotebookProps> = ({ 
+  cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
+  activeCellId, setActiveCellId
+}) => {
+  const insertCell = (pos: number, type: CellType) => {
+    saveHistorySnapshot();
+    const newCell: CellData = {
+      id: crypto.randomUUID(),
+      type,
+      content: type === 'sql' ? 'SELECT 1;' : ''
+    };
+    if (type === 'sql') newCell.name = `table_${pos}`;
+    
+    setCells(prev => {
+      const copy = [...prev];
+      copy.splice(pos, 0, newCell);
+      return copy;
+    });
+  };
+
+  const addCell = (type: CellType) => {
+    insertCell(cells.length, type);
+  };
+
+  return (
+    <>
+      <div className="cells-container" id="cells">
+        {cells.map((cell, idx) => {
+          if (cell.type === 'schema' || cell.type === 'connection') return null;
+          return (
+            <React.Fragment key={cell.id}>
+              <div className="insert-cell-divider">
+                <div className="insert-cell-line"></div>
+                <div className="insert-cell-buttons">
+                  {INSERTABLE_TYPES.map(t => (
+                    <button 
+                      key={t} 
+                      className="btn-insert" 
+                      onClick={() => insertCell(idx, t)}
+                    >
+                      + {CELL_TYPES[t].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              <CellWrapper 
+                cell={cell}
+                idx={idx}
+                cells={cells}
+                setCells={setCells}
+                updateCell={updateCell}
+                isConnected={isConnected}
+                saveHistorySnapshot={saveHistorySnapshot}
+                onPreviewTable={onPreviewTable}
+                executeCell={executeCell}
+                activeCellId={activeCellId}
+                setActiveCellId={setActiveCellId}
+              />
+            </React.Fragment>
+          );
+        })}
+        
+        <div className="insert-cell-divider">
+          <div className="insert-cell-line"></div>
+          <div className="insert-cell-buttons">
+            {INSERTABLE_TYPES.map(t => (
+              <button 
+                key={t} 
+                className="btn-insert" 
+                onClick={() => addCell(t)}
+              >
+                + {CELL_TYPES[t].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      
+      <div className="add-cell-bar">
+        {INSERTABLE_TYPES.map(t => (
+          <button 
+            key={t} 
+            className="btn-add" 
+            onClick={() => addCell(t)}
+          >
+            + {CELL_TYPES[t].label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+};
+
+export default Notebook;

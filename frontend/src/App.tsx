@@ -1,0 +1,834 @@
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import type { CellData } from './types';
+import Notebook from './components/Notebook';
+import NavigatorPanel from './components/ui/NavigatorPanel';
+import ProjectSelectorModal from './components/ui/ProjectSelectorModal';
+import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History } from 'lucide-react';
+import { apiClient } from './api/client';
+import { useNotebookHistory } from './hooks/useNotebookHistory';
+import { useProjectManager } from './hooks/useProjectManager';
+import { useSchemaManager } from './hooks/useSchemaManager';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import Modal from './components/ui/Modal';
+import Wiki from './components/Wiki';
+import Input from './components/ui/Input';
+import HistoryModal from './components/ui/HistoryModal';
+import type { HistoryEntry } from './components/ui/HistoryModal';
+import DataTable from './components/outputs/DataTable';
+import { clearActiveFilter } from './components/outputs/table/table-state';
+import { formatElapsed, getSafeQualifiedName } from './components/ui-utils';
+import { useToast } from './context/ToastContext';
+import DdlModal from './components/outputs/DdlModal';
+import SchemaView from './components/outputs/SchemaView';
+import ConnectionPanel from './components/ConnectionPanel';
+import ErdModal from './components/outputs/ErdModal';
+import FkPreviewModal from './components/outputs/FkPreviewModal';
+
+const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || navigator.platform || '');
+
+function App() {
+  const toast = useToast();
+  const { 
+    cells, 
+    setCells, 
+    saveHistorySnapshot, 
+    undo, 
+    redo, 
+    clearHistory 
+  } = useNotebookHistory([
+    { id: '1', type: 'connection', content: 'postgres||' },
+    { id: '2', type: 'schema', content: '' },
+    { id: '3', type: 'sql', content: 'SELECT 1;', name: 'table_1' }
+  ]);
+
+  const [isConnected, setIsConnected] = useState(false);
+  const [dbName, setDbName] = useState('');
+  const [isRunningAll, setIsRunningAll] = useState(false);
+  const [isWikiOpen, setIsWikiOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  // Foreign Key Preview State
+  const [fkPreview, setFkPreview] = useState<{ schema: string; table: string; column: string; value: string } | null>(null);
+
+  // Cell Navigation/Focus State
+  const [activeCellId, setActiveCellId] = useState<string | null>(null);
+
+  const connectionCell = useMemo(() => {
+    return cells.find(c => c.type === 'connection');
+  }, [cells]);
+
+  useEffect(() => {
+    const hasConnection = cells.some(c => c.type === 'connection');
+    if (!hasConnection) {
+      setCells(prev => [
+        { id: crypto.randomUUID(), type: 'connection', content: 'postgres||' },
+        ...prev
+      ]);
+    }
+  }, [cells, setCells]);
+
+  // Project Management custom hook
+  const {
+    projects,
+    activeProjectName,
+    isSaving,
+    isProjectSelectorOpen,
+    isRenameModalOpen,
+    tempProjectName,
+    queryHistory,
+    isDirty,
+    loadProject,
+    handleNewProject,
+    handleCreateNewProject,
+    handleRenameProject,
+    handleDeleteProject,
+    handleSaveProject,
+    handleRefreshProject,
+    handleConnectionSaved,
+    handleClearHistory,
+    openRenameModal,
+    setTempProjectName,
+    setIsProjectSelectorOpen,
+    setIsRenameModalOpen,
+    setQueryHistory,
+    activeProjectIdRef,
+    activeProjectNameRef
+  } = useProjectManager({
+    cells,
+    setCells,
+    clearHistory,
+    setIsConnected,
+    setDbName
+  });
+
+  // Schema Management custom hook
+  const {
+    schemaData,
+    schemaLoading,
+    showFullscreenErd,
+    showDetails,
+    previewTable,
+    ddlInfo,
+    ddlContent,
+    ddlLoading,
+    ddlError,
+    fetchSchema,
+    handleDropObject,
+    handlePreviewTable,
+    handleGlobalViewDdl,
+    setShowFullscreenErd,
+    setShowDetails,
+    setPreviewTable,
+    setDdlInfo
+  } = useSchemaManager({ isConnected });
+
+  // Hook up window beforeunload prompt
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isDirty]);
+
+  const cellsRef = useRef(cells);
+  useEffect(() => { cellsRef.current = cells; }, [cells]);
+
+  const updateCell = useCallback((id: string, updater: (cell: CellData) => CellData) => {
+    setCells((prev) => prev.map((c) => (c.id === id ? updater(c) : c)));
+  }, [setCells]);
+
+  const executeCell = useCallback(async (cellId: string, queryOverride?: string) => {
+    const cellIdx = cellsRef.current.findIndex(c => c.id === cellId);
+    if (cellIdx === -1) return;
+    const cell = cellsRef.current[cellIdx];
+    
+    if (cell.type !== 'sql') return;
+
+    // Clear active table filters for this cell when running the main query
+    const idx = (() => {
+      const parsed = parseInt(cellId);
+      if (!isNaN(parsed)) return parsed;
+      let hash = 0;
+      for (let i = 0; i < cellId.length; i++) {
+        hash = (hash << 5) - hash + cellId.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    })();
+    clearActiveFilter(idx);
+
+    updateCell(cellId, c => ({ ...c, _lastStatus: { type: 'running', text: 'Running...' } }));
+    
+    const queryToRun = queryOverride !== undefined ? queryOverride : cell.content;
+    let historyEntry: HistoryEntry | null = null;
+    
+    try {
+      const cellName = cell.name || `table_${cellIdx}`;
+      const res = await apiClient.execute(queryToRun, cellName);
+      
+      if (res.error) {
+        updateCell(cellId, c => ({ 
+          ...c, 
+          _outputData: res,
+          _lastStatus: { type: 'error', text: `Failed (${formatElapsed(res.elapsedMs)})` } 
+        }));
+        historyEntry = {
+          id: crypto.randomUUID(),
+          query: queryToRun,
+          rowCount: 0,
+          datetime: new Date().toISOString(),
+          status: 'error',
+          errorMessage: res.error
+        };
+      } else {
+        let statusText = '';
+        if (res.command === 'SELECT') {
+          statusText = formatElapsed(res.elapsedMs);
+        } else if (res.command) {
+          if (res.rowCount > 0 && ['INSERT', 'UPDATE', 'DELETE'].includes(res.command)) {
+            statusText = `${res.command} ${res.rowCount} in ${formatElapsed(res.elapsedMs)}`;
+          } else {
+            statusText = `${res.command} in ${formatElapsed(res.elapsedMs)}`;
+          }
+        } else {
+          statusText = formatElapsed(res.elapsedMs);
+        }
+
+        updateCell(cellId, c => ({ 
+          ...c, 
+          _outputData: res,
+          _lastStatus: { type: 'success', text: statusText } 
+        }));
+
+        historyEntry = {
+          id: crypto.randomUUID(),
+          query: queryToRun,
+          rowCount: res.rowCount || 0,
+          datetime: new Date().toISOString(),
+          status: 'success'
+        };
+
+        // Refresh schema if query was schema-modifying
+        const cmd = res.command ? res.command.toUpperCase() : '';
+        if (cmd.startsWith('CREATE') || cmd.startsWith('DROP') || cmd.startsWith('ALTER')) {
+          fetchSchema();
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      updateCell(cellId, c => ({ 
+        ...c, 
+        _outputData: { error: msg, rows: [], fields: [], rowCount: 0, command: '', elapsedMs: 0, hasMore: false, maxRows: 0 },
+        _lastStatus: { type: 'error', text: 'Failed' } 
+      }));
+      historyEntry = {
+        id: crypto.randomUUID(),
+        query: queryToRun,
+        rowCount: 0,
+        datetime: new Date().toISOString(),
+        status: 'error',
+        errorMessage: msg
+      };
+    } finally {
+      if (historyEntry) {
+        setQueryHistory(prev => {
+          const updated = [historyEntry!, ...prev];
+          if (activeProjectIdRef.current) {
+            apiClient.saveProject(
+              activeProjectIdRef.current,
+              activeProjectNameRef.current,
+              cellsRef.current,
+              updated
+            ).catch(e => console.error("Auto-saving execution history failed:", e));
+          }
+          return updated;
+        });
+      }
+    }
+  }, [updateCell, fetchSchema, setQueryHistory, activeProjectIdRef, activeProjectNameRef]);
+
+  const runAllSql = useCallback(async () => {
+    if (isRunningAll) return;
+    
+    if (!isConnected) {
+      const connCell = cellsRef.current.find(c => c.type === 'connection');
+      if (!connCell) {
+        toast.error("No connection block found.");
+        return;
+      }
+      
+      const parts = connCell.content.split('||');
+      const connStr = parts.length === 3
+        ? parts[2]
+        : parts.length > 1
+        ? parts.slice(1).join('||')
+        : connCell.content;
+      
+      if (!connStr.trim()) {
+        toast.error("Connection string is empty.");
+        return;
+      }
+      
+      setIsRunningAll(true);
+      try {
+        const res = await apiClient.connect(connStr);
+        if (res.success) {
+          setIsConnected(true);
+          setDbName(res.dbName || '');
+          toast.success(`Connected to database "${res.dbName || 'postgres'}"`);
+        } else {
+          toast.error("Connection failed: " + (res.error || 'Unknown error'));
+          setIsRunningAll(false);
+          return;
+        }
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        toast.error("Connection failed: " + msg);
+        setIsRunningAll(false);
+        return;
+      }
+    } else {
+      setIsRunningAll(true);
+    }
+    
+    const sqlCells = cellsRef.current.filter(c => c.type === 'sql');
+    if (sqlCells.length > 0) {
+      for (const cell of sqlCells) {
+        await executeCell(cell.id);
+      }
+    }
+    
+    setIsRunningAll(false);
+  }, [isConnected, isRunningAll, executeCell, toast]);
+
+  const handleInsertQueryAsCell = useCallback((query: string) => {
+    saveHistorySnapshot();
+    const newCell: CellData = {
+      id: crypto.randomUUID(),
+      type: 'sql',
+      content: query,
+      name: `table_${cells.length + 1}`
+    };
+    setCells(prev => [...prev, newCell]);
+    setIsHistoryOpen(false);
+    toast.success('Query inserted as a new cell');
+  }, [cells.length, setCells, saveHistorySnapshot, toast]);
+
+  // Hook global keyboard shortcuts
+  useKeyboardShortcuts({
+    cells,
+    activeCellId,
+    setActiveCellId,
+    handleNewProject,
+    setIsProjectSelectorOpen,
+    handleSaveProject,
+    runAllSql,
+    setIsWikiOpen,
+    setIsShortcutsOpen,
+    undo,
+    redo
+  });
+
+  // Document-level click-outside handler to deselect active cell
+  useEffect(() => {
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      // Don't deselect if clicking inside a cell, modal, sidebar, toolbar, or block navigator
+      if (
+        target.closest('.cell') ||
+        target.closest('.sqlnb-modal-overlay') ||
+        target.closest('.connection-panel') ||
+        target.closest('.notebook-toolbar') ||
+        target.closest('.navigator-panel') ||
+        target.closest('.insert-cell-divider')
+      ) {
+        return;
+      }
+      setActiveCellId(null);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => document.removeEventListener('mousedown', handleMouseDown);
+  }, []);
+
+  const handleProfilePreviewColumn = useCallback(async (filterExpr?: string) => {
+    if (!previewTable) throw new Error('No preview table active');
+    const safeTable = getSafeQualifiedName(previewTable.name);
+    const res = await apiClient.execute(`SELECT * FROM ${safeTable} LIMIT 100;`, 'preview', undefined, undefined, filterExpr, true);
+    if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
+    return res.rows[0];
+  }, [previewTable]);
+
+  return (
+    <div id="app">
+      <div className="notebook-toolbar">
+        
+        {/* Project Management UI */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderRight: '1px solid var(--border-color)', paddingRight: '12px', marginRight: '4px' }}>
+          <FileCode2 size={16} style={{ color: 'var(--text-muted)' }} />
+          
+          <div 
+            onClick={openRenameModal} 
+            className="project-name-display"
+            title="Click to rename project"
+          >
+            <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '14px' }}>
+              {activeProjectName}
+            </span>
+            <Edit2 size={12} style={{ color: 'var(--text-muted)' }} />
+          </div>
+
+          <button className="btn-action" onClick={handleNewProject} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="New Project">
+            <Plus size={14} />
+            New
+          </button>
+
+          <button className="btn-action" onClick={() => setIsProjectSelectorOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="Open Project Selector Modal">
+            <FolderOpen size={14} />
+            Open
+          </button>
+
+          <button className="btn-action" onClick={handleSaveProject} disabled={isSaving} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="Save Project to Workspace">
+            {isSaving ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
+            Save
+          </button>
+        </div>
+
+        <button 
+          className="btn-action" 
+          onClick={() => setIsWikiOpen(true)} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          title="SQL Reference & Functions Wiki"
+        >
+          <BookOpen size={14} />
+          Wiki
+        </button>
+
+        <button 
+          className="btn-action" 
+          onClick={() => setIsShortcutsOpen(true)} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          title="Keyboard Shortcuts Help"
+        >
+          <Keyboard size={14} />
+          Shortcuts
+        </button>
+
+        <button 
+          className="btn-action" 
+          onClick={() => setIsHistoryOpen(true)} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          title="Execution History"
+        >
+          <History size={14} />
+          History
+        </button>
+
+        <button 
+          className="btn-action" 
+          id="btn-refresh-file" 
+          onClick={handleRefreshProject}
+          title="Migrate this notebook to the latest format" 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }}
+        >
+          <RefreshCw size={14} />
+          Refresh File
+        </button>
+
+        <button 
+          className="btn-run-all" 
+          id="btn-run-all" 
+          onClick={() => runAllSql()} 
+          disabled={isRunningAll}
+          style={{ marginLeft: '12px' }}
+        >
+          {isRunningAll ? <Loader2 size={14} className="spin" /> : <Play size={14} fill="currentColor" />}
+          {isRunningAll ? 'Running All...' : 'Run All'}
+        </button>
+        
+        <div style={{ flex: 1 }} />
+      </div>
+
+      <div className="app-workspace">
+        <aside className="connection-panel">
+          <div className="sidebar-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', paddingBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 className="sidebar-title">Connection Panel</h3>
+              {isConnected && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button 
+                    className="btn-action" 
+                    onClick={() => setShowFullscreenErd(true)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '4px 6px' }}
+                    title="Show ERD Diagram"
+                  >
+                    <GitFork size={12} />
+                    <span>ERD</span>
+                  </button>
+                  <button 
+                    className="btn-action" 
+                    onClick={fetchSchema}
+                    disabled={schemaLoading}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '4px 6px' }}
+                    title="Refresh Database Schema"
+                  >
+                    {schemaLoading ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+                    <span>Refresh</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            {isConnected && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none', fontWeight: 500 }}>
+                <input 
+                  type="checkbox" 
+                  checked={showDetails} 
+                  onChange={(e) => setShowDetails(e.target.checked)}
+                  style={{ cursor: 'pointer', accentColor: 'var(--primary)' }}
+                />
+                <span>Show sizes & counts</span>
+              </label>
+            )}
+          </div>
+          <div className="sidebar-content" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100% - 40px)' }}>
+            <ConnectionPanel 
+              connectionCell={connectionCell}
+              updateCell={updateCell}
+              isConnected={isConnected}
+              setIsConnected={setIsConnected}
+              dbName={dbName}
+              setDbName={setDbName}
+              onConnectionSaved={handleConnectionSaved}
+            />
+            {isConnected && (
+              <div style={{ flex: 1, overflowY: 'auto' }}>
+                {schemaLoading && !schemaData ? (
+                  <div className="sidebar-loading">
+                    <Loader2 size={14} className="spin" />
+                    <span>Loading schema...</span>
+                  </div>
+                ) : schemaData ? (
+                  <SchemaView 
+                    idx={0} 
+                    data={schemaData} 
+                    onPreviewTable={handlePreviewTable}
+                    onViewDdl={handleGlobalViewDdl}
+                    onDropObject={handleDropObject}
+                    showDetails={showDetails}
+                  />
+                ) : (
+                  <div className="sidebar-placeholder" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center' }}>
+                    No schema data available.
+                  </div>
+                )}
+              </div>
+            )}
+            {!isConnected && (
+              <div className="sidebar-placeholder" style={{ flex: 1, padding: '16px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                Connect to a database to explore tables, views, and schemas here.
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <main 
+          className="notebook-main"
+        >
+          <Notebook 
+            cells={cells} 
+            setCells={setCells} 
+            updateCell={updateCell}
+            isConnected={isConnected}
+            saveHistorySnapshot={saveHistorySnapshot}
+            onPreviewTable={handlePreviewTable}
+            executeCell={executeCell}
+            activeCellId={activeCellId}
+            setActiveCellId={setActiveCellId}
+          />
+        </main>
+      </div>
+      
+      <NavigatorPanel 
+        cells={cells} 
+        activeCellId={activeCellId}
+        setActiveCellId={setActiveCellId}
+      />
+
+      {previewTable && (
+        <Modal 
+          id="table-preview" 
+          title={`Preview: ${previewTable.name}`} 
+          isOpen={!!previewTable} 
+          onClose={() => setPreviewTable(null)}
+          size="lg"
+        >
+          <div style={{ height: '600px', display: 'flex', flexDirection: 'column', width: '100%' }}>
+            {previewTable.data ? (
+              <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                {previewTable.data.error ? (
+                  <div style={{ color: 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
+                    {previewTable.data.error}
+                  </div>
+                ) : (
+                  <DataTable
+                    idx={99999}
+                    data={previewTable.data}
+                    onSort={() => {}}
+                    onFilter={() => {}}
+                    onProfile={handleProfilePreviewColumn}
+                    onFkClick={(schema, table, column, value) => setFkPreview({ schema, table, column, value })}
+                  />
+                )}
+              </div>
+            ) : (
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                <Loader2 size={24} className="spin" style={{ marginRight: '8px' }} />
+                <span>Loading preview...</span>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      <ProjectSelectorModal
+        isOpen={isProjectSelectorOpen}
+        onClose={() => setIsProjectSelectorOpen(false)}
+        projects={projects}
+        onSelectProject={loadProject}
+        onCreateNewProject={handleCreateNewProject}
+        onDeleteProject={handleDeleteProject}
+      />
+
+      {isRenameModalOpen && (
+        <Modal
+          id="rename-project"
+          title="Rename Project"
+          isOpen={isRenameModalOpen}
+          onClose={() => setIsRenameModalOpen(false)}
+          size="sm"
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px' }}>
+            <div className="conn-modal-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Project Name</label>
+              <Input
+                type="text"
+                value={tempProjectName}
+                onChange={(e) => setTempProjectName(e.target.value)}
+                placeholder="Enter new project name"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleRenameProject();
+                  }
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button className="conn-modal-cancel-btn" onClick={() => setIsRenameModalOpen(false)}>
+                Cancel
+              </button>
+              <button className="btn-primary" onClick={handleRenameProject}>
+                Rename
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {ddlInfo && (
+        <DdlModal
+          tableName={ddlInfo.tableName}
+          tableType={ddlInfo.tableType}
+          schemaName={ddlInfo.schemaName}
+          ddl={ddlContent}
+          error={ddlError}
+          isLoading={ddlLoading}
+          onClose={() => setDdlInfo(null)}
+        />
+      )}
+
+      {isWikiOpen && (
+        <Modal 
+          id="wiki"
+          title="PostgreSQL Reference & Functions Wiki"
+          isOpen={isWikiOpen}
+          onClose={() => setIsWikiOpen(false)}
+          size="lg"
+        >
+          <Wiki onClose={() => setIsWikiOpen(false)} />
+        </Modal>
+      )}
+
+      {isShortcutsOpen && (
+        <Modal 
+          id="shortcuts-help"
+          title="Keyboard Shortcuts Help"
+          isOpen={isShortcutsOpen}
+          onClose={() => setIsShortcutsOpen(false)}
+          size="md"
+        >
+          <div className="shortcuts-container">
+            <div className="shortcuts-section">
+              <div className="shortcuts-section-title">General Shortcuts</div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">New Project</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Open Project Selector</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>O</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Save Project</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>S</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>S</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Toggle Postgres Wiki</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>W</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>W</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Toggle Keyboard Shortcuts</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>?</kbd> or <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>K</kbd></>
+                  ) : (
+                    <><kbd>?</kbd> or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd></>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div className="shortcuts-section">
+              <div className="shortcuts-section-title">Notebook & Query Actions</div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Run All Cells</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>R</kbd> or <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Run Active SQL Cell</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Enter</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Enter</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Navigate Between SQL Cells</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>▲</kbd> / <kbd>▼</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>▲</kbd> / <kbd>▼</kbd></>
+                  )}
+                  {" "}(when not focused)
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Edit Selected SQL Cell</span>
+                <span className="shortcuts-keys">
+                  <kbd>Enter</kbd> (when cell is active)
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Exit SQL Editor</span>
+                <span className="shortcuts-keys">
+                  <kbd>Esc</kbd>
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Undo Last Action</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Z</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Z</kbd></>
+                  )}
+                </span>
+              </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Redo Last Action</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Y</kbd></>
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+      
+      {showFullscreenErd && (
+        <ErdModal
+          tables={schemaData?.tables || []}
+          foreignKeys={schemaData?.foreignKeys || []}
+          loading={schemaLoading}
+          onClose={() => setShowFullscreenErd(false)}
+        />
+      )}
+
+      {isHistoryOpen && (
+        <HistoryModal
+          isOpen={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          history={queryHistory}
+          onInsertQueryAsCell={handleInsertQueryAsCell}
+          onClearHistory={handleClearHistory}
+        />
+      )}
+
+      {fkPreview && (
+        <FkPreviewModal
+          schema={fkPreview.schema}
+          table={fkPreview.table}
+          column={fkPreview.column}
+          value={fkPreview.value}
+          onClose={() => setFkPreview(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

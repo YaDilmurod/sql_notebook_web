@@ -1,0 +1,390 @@
+/* Table Outputs */
+.output-area {
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.output-meta {
+  padding: 10px 16px;
+  background: var(--bg-surface-hover);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.meta-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 11px;
+}
+.tag-ok { background: var(--success-light); color: var(--success); }
+.tag-err { background: var(--danger-light); color: var(--danger); }
+
+
+
+.output-error {
+  padding: 16px;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+  background: var(--danger-light);
+}
+
+/* ── WHERE Clause Filter Bar ── */
+.sqlnb-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-top: none;
+  font-family: var(--font-sans);
+  transition: border-color 0.2s;
+}
+
+.sqlnb-filter-bar:focus-within {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--bg-surface) 90%, var(--primary) 10%);
+}
+
+.sqlnb-filter-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.sqlnb-filter-bar:focus-within .sqlnb-filter-icon {
+  opacity: 1;
+  color: var(--primary);
+}
+
+.sqlnb-filter-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-main);
+  background: var(--bg-surface-inset);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.sqlnb-filter-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-size: 11px;
+}
+
+.sqlnb-filter-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent 80%);
+  background: var(--bg-surface-inset);
+}
+
+.sqlnb-filter-input-active {
+  border-color: var(--primary) !important;
+  background: color-mix(in srgb, var(--bg-surface) 92%, var(--primary) 8%) !important;
+}
+
+.sqlnb-filter-input-error {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 20%, transparent 80%) !important;
+  background: color-mix(in srgb, var(--bg-surface) 95%, var(--danger) 5%) !important;
+}
+
+.sqlnb-filter-apply,
+.sqlnb-filter-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.sqlnb-filter-apply:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-main);
+}
+
+.sqlnb-filter-clear:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text-main);
+}
+
+.sqlnb-filter-active-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 15%, transparent 85%);
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent 70%);
+  border-radius: 3px;
+  line-height: 1;
+}
+
+/* ── Detailed SQL Error Display ── */
+.sql-error-detail {
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.sql-error-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+
+.sql-error-severity {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-main);
+  background: var(--danger);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.sql-error-code {
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  background: var(--bg-surface-inset);
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.3px;
+}
+
+.sql-error-message {
+  padding: 10px 16px 12px;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sql-error-source {
+  margin: 0 16px 12px;
+  background: var(--bg-surface-inset);
+  border-radius: 8px;
+  padding: 8px 0;
+  overflow-x: auto;
+  border: 1px solid color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.sql-error-line {
+  display: flex;
+  line-height: 1.7;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  transition: background 0.15s ease;
+}
+
+.sql-error-line-highlight {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  border-left: 3px solid var(--danger);
+}
+
+.sql-error-line:not(.sql-error-line-highlight) {
+  border-left: 3px solid transparent;
+}
+
+.sql-error-line-num {
+  display: inline-block;
+  min-width: 40px;
+  padding: 0 12px 0 8px;
+  text-align: right;
+  color: var(--text-subtle);
+  user-select: none;
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.sql-error-line-text {
+  color: var(--text-muted);
+  white-space: pre;
+  padding-right: 16px;
+}
+
+.sql-error-line-highlight .sql-error-line-text {
+  color: var(--danger-light);
+}
+
+.sql-error-caret-char {
+  background: color-mix(in srgb, var(--danger) 40%, transparent);
+  border-bottom: 2px solid var(--danger);
+  border-radius: 2px;
+  padding: 0 1px;
+  color: var(--text-main);
+}
+
+.sql-error-caret-row {
+  display: flex;
+  line-height: 1.2;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.sql-error-caret-indicator {
+  color: var(--danger);
+  font-weight: 700;
+  white-space: pre;
+  padding-right: 16px;
+}
+
+.sql-error-extras {
+  margin: 0 16px 12px;
+  background: var(--bg-surface-inset);
+  border-radius: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+}
+
+.sql-error-extra-row {
+  padding: 3px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sql-error-extra-label {
+  font-weight: 700;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-size: 11px;
+}
+
+.sql-error-extra-value {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+
+
+/* ── DataTable Advanced Grid Styles (extracted from DataTable.tsx) ── */
+.sqlnb-table-container th:hover .sqlnb-pin { opacity:1 !important; }
+.sqlnb-table-container th:hover .sqlnb-sort-btn { opacity:1 !important; }
+.sqlnb-pin:hover { opacity:1 !important; transform:scale(1.2); }
+.sqlnb-sort-btn:hover { opacity:1 !important; }
+.sqlnb-sort-menu { position:absolute; top:100%; left:0; z-index:50; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; box-shadow:var(--shadow-md); padding:4px 0; min-width:160px; font-weight:400; }
+.sqlnb-sort-item { display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:12px; color:var(--text-main); cursor:pointer; transition:background .1s; white-space:nowrap; }
+.sqlnb-sort-item:hover { background:var(--bg-surface-hover); }
+.sqlnb-sort-item-active { background:var(--primary-light); color:var(--primary); font-weight:600; }
+.sqlnb-sort-item-active:hover { background:var(--primary-light); }
+.sqlnb-sort-item-reset { color:var(--danger); }
+.sqlnb-sort-item-reset:hover { background:var(--danger-light); }
+.sqlnb-sort-divider { height:1px; background:var(--border-color); margin:4px 0; }
+.sqlnb-cell { cursor:cell; user-select:none; transition:background .05s; }
+.sqlnb-copy-cell-link { display:none; cursor:pointer; position:absolute; right:4px; top:50%; transform:translateY(-50%); padding:2px 4px; border-radius:3px; background:var(--bg-surface-inset); color:var(--text-muted); border:1px solid var(--border-color); transition:all .12s; line-height:1; z-index:2; align-items:center; justify-content:center; }
+.sqlnb-cell:hover .sqlnb-copy-cell-link { display:inline-flex; }
+.sqlnb-fk-cell:hover .sqlnb-copy-cell-link { right:26px; }
+.sqlnb-copy-cell-link:hover { background:var(--primary); color:var(--bg-surface-inset); border-color:var(--primary); }
+.sqlnb-copy-cell-link.sqlnb-copy-done { background:var(--success); color:var(--bg-surface-inset); border-color:var(--success); }
+.sqlnb-cell-selected { background: rgba(59, 130, 246, 0.25) !important; box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.4); }
+.sqlnb-profile-popup { position:absolute; top:100%; left:0; z-index:51; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; box-shadow:0 10px 25px rgba(0,0,0,0.15); padding:0; min-width:300px; font-weight:400; text-align:left; white-space:normal; cursor:default; }
+.sqlnb-profile-popup table { width:100%; font-size:12px; margin-bottom:0 !important; }
+.sqlnb-profile-popup th { background:var(--bg-surface-inset); font-weight:600; color:var(--text-muted); padding:4px 8px; text-transform:none; border-bottom:1px solid var(--border-color); }
+.sqlnb-profile-popup td { padding:4px 8px; border-bottom:1px solid var(--border-color); color:var(--text-main); }
+.sqlnb-table-container th:hover .sqlnb-profile-btn { opacity:1 !important; }
+.sqlnb-profile-btn:hover { opacity:1 !important; color:var(--primary); }
+.sqlnb-agg-bar { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:6px 12px; font-size:12px; color:var(--text-main); background:var(--bg-surface); border-top:1px solid var(--border-color); font-family:var(--font-sans); }
+.sqlnb-agg-item { display:flex; align-items:center; gap:4px; }
+.sqlnb-agg-label { color:var(--text-muted); font-weight:600; font-size:11px; text-transform:uppercase; }
+.sqlnb-agg-value { font-weight:600; color:var(--text-main); font-variant-numeric:tabular-nums; }
+.sqlnb-export-btn { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; font-size:11px; font-weight:600; color:var(--text-muted); background:var(--bg-surface); border:1px solid var(--border-color); border-radius:4px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+.sqlnb-export-btn:hover { background:var(--bg-surface-hover); border-color:var(--text-subtle); color:var(--text-main); }
+.sqlnb-select-all { cursor:pointer; opacity:0.4; transition:opacity .15s; }
+.sqlnb-select-all:hover { opacity:1; }
+.sqlnb-select-all.sqlnb-all-selected { opacity:1; color:var(--primary); }
+.sqlnb-filter-suggest-item:hover { background: var(--bg-surface-hover) !important; }
+.sqlnb-filter-suggest-active { background: var(--primary-light) !important; color: var(--primary) !important; font-weight: 600; }
+
+/* Customizable Borders */
+.sqlnb-border-horizontal th, .sqlnb-border-horizontal td { border-right: none !important; }
+.sqlnb-border-horizontal .sqlnb-rownum, .sqlnb-border-horizontal .sqlnb-select-all-th { border-right: 1px solid var(--border-color) !important; }
+
+.sqlnb-border-none th, .sqlnb-border-none td { border-right: none !important; border-bottom: none !important; }
+.sqlnb-border-none th, .sqlnb-border-none .sqlnb-select-all-th { border-bottom: 2px solid var(--border-color) !important; }
+
+/* Widescreen variable card focus animation */
+@keyframes sqlnb-flash {
+  0% {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.4);
+  }
+  100% {
+    border-color: var(--border-color);
+    box-shadow: none;
+  }
+}
+.sqlnb-highlight-flash {
+  animation: sqlnb-flash 1.5s ease-out;
+}
+
+/* Filter History Dropdown */
+.sqlnb-filter-history-dropdown {
+  position: fixed;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  z-index: 10000;
+  min-width: 240px;
+  max-width: 400px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.sqlnb-filter-history-item {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.1s;
+}
+.sqlnb-filter-history-item:hover {
+  background: var(--bg-surface-hover);
+}
+.sqlnb-filter-history-btn:hover {
+  color: var(--primary) !important;
+}
+
+
+
+
+

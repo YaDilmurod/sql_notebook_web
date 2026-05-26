@@ -1,0 +1,322 @@
+import React from 'react';
+import { CELL_TYPES } from '../../types';
+import type { CellData } from '../../types';
+import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
+import InformationCell from './InformationCell';
+import SqlCell from './SqlCell';
+import ChartCell from './ChartCell';
+import SummaryCell from './SummaryCell';
+
+import { format as formatSql } from 'sql-formatter';
+import { useToast } from '../../context/ToastContext';
+import Modal from '../ui/Modal';
+import Input from '../ui/Input';
+import { Edit2 } from 'lucide-react';
+
+interface CellWrapperProps {
+  cell: CellData;
+  idx: number;
+  cells: CellData[];
+  setCells: React.Dispatch<React.SetStateAction<CellData[]>>;
+  updateCell: (id: string, updater: (cell: CellData) => CellData) => void;
+  isConnected: boolean;
+  saveHistorySnapshot: () => void;
+  onPreviewTable: (tableName: string) => void;
+  executeCell: (cellId: string, queryOverride?: string) => Promise<void>;
+  activeCellId: string | null;
+  setActiveCellId: (id: string | null) => void;
+}
+
+const CellWrapper: React.FC<CellWrapperProps> = ({ 
+  cell, idx, cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
+  activeCellId, setActiveCellId
+}) => {
+
+  const toast = useToast();
+  const cellsRef = React.useRef(cells);
+  React.useEffect(() => {
+    cellsRef.current = cells;
+  }, [cells]);
+  const [isRenameModalOpen, setIsRenameModalOpen] = React.useState(false);
+  const [tempName, setTempName] = React.useState('');
+  const meta = CELL_TYPES[cell.type] || { label: 'Unknown', badgeClass: '', needsConnection: false };
+  const isSystemCell = cell.type === 'connection' || cell.type === 'schema';
+  const disabled = !isConnected && meta.needsConnection;
+
+  const toggleCollapse = () => {
+    updateCell(cell.id, c => ({ ...c, _collapsed: !c._collapsed }));
+  };
+
+  const moveCell = (direction: 'up' | 'down') => {
+    saveHistorySnapshot();
+    setCells(prev => {
+      const copy = [...prev];
+      const currentIdx = copy.findIndex(c => c.id === cell.id);
+      if (currentIdx === -1) return prev;
+      const targetIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
+      if (targetIdx < 0 || targetIdx >= copy.length) return prev;
+      [copy[currentIdx], copy[targetIdx]] = [copy[targetIdx], copy[currentIdx]];
+      return copy;
+    });
+  };
+
+  const deleteCell = () => {
+    saveHistorySnapshot();
+    setCells(prev => prev.filter(c => c.id !== cell.id));
+    toast.info("Cell deleted");
+  };
+
+  const runSql = React.useCallback(async () => {
+    if (disabled) return;
+    
+    const currentCells = cellsRef.current;
+    if (cell.type === 'chart' || cell.type === 'summary') {
+      let ds = '';
+      try { ds = JSON.parse(cell.content || '{}').ds; } catch { /* ignore */ }
+      
+      const availableDs = currentCells.filter(c => c.type === 'sql').map(c => c.name || `table_${currentCells.indexOf(c)}`);
+      if (!ds || !availableDs.includes(ds)) {
+        const beforeCells = currentCells.slice(0, idx).reverse().filter(c => c.type === 'sql');
+        if (beforeCells.length > 0) ds = beforeCells[0].name || `table_${currentCells.indexOf(beforeCells[0])}`;
+        else if (availableDs.length > 0) ds = availableDs[0];
+      }
+
+      const sourceCell = currentCells.find(c => c.type === 'sql' && (c.name || `table_${currentCells.indexOf(c)}`) === ds);
+      if (sourceCell) {
+        updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Refreshing...' } }));
+        await executeCell(sourceCell.id);
+        updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'success', text: 'Refreshed' } }));
+        setTimeout(() => updateCell(cell.id, c => ({ ...c, _lastStatus: undefined })), 2000);
+      } else {
+        updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'error', text: 'Source not found' } }));
+      }
+      return;
+    }
+
+    let queryToRun = cell.content;
+    const ta = document.getElementById(`sqlnb-textarea-${cell.id}`) as HTMLTextAreaElement;
+    if (ta && ta.selectionStart !== ta.selectionEnd) {
+      queryToRun = ta.value.substring(ta.selectionStart, ta.selectionEnd);
+    }
+
+    await executeCell(cell.id, queryToRun);
+  }, [disabled, cell.id, cell.type, updateCell, executeCell, idx, cell.content]);
+
+  const prettifySql = React.useCallback(() => {
+    if (cell.type !== 'sql') return;
+    const currentValue = cell.content || '';
+    if (!currentValue.trim()) return;
+    try {
+      const formatted = formatSql(currentValue, {
+        language: 'postgresql',
+        tabWidth: 2,
+        indentStyle: 'standard',
+        keywordCase: 'upper',
+        dataTypeCase: 'upper',
+        functionCase: 'upper',
+        logicalOperatorNewline: 'before',
+        linesBetweenQueries: 1,
+      });
+      if (formatted !== currentValue) {
+        saveHistorySnapshot();
+        updateCell(cell.id, c => ({ ...c, content: formatted }));
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error('SQL Formatting failed:', e);
+      toast.error(`SQL Formatting failed: ${msg}`);
+    }
+  }, [cell.id, cell.type, cell.content, updateCell, toast, saveHistorySnapshot]);
+
+  const renderContent = () => {
+    if (cell.type === 'information') {
+      return <InformationCell cell={cell} updateCell={updateCell} isActive={activeCellId === cell.id} />;
+    }
+    if (cell.type === 'sql') {
+      return (
+        <SqlCell 
+          cell={cell} 
+          updateCell={updateCell} 
+          idx={idx} 
+          isConnected={isConnected} 
+          onPreviewTable={onPreviewTable}
+          runSql={runSql}
+          isActive={activeCellId === cell.id}
+        />
+      );
+    }
+    if (cell.type === 'chart') {
+      return <ChartCell cell={cell} updateCell={updateCell} cells={cells} idx={idx} />;
+    }
+    if (cell.type === 'summary') {
+      return <SummaryCell cell={cell} updateCell={updateCell} cells={cells} idx={idx} />;
+    }
+    return <div style={{ padding: 16 }}>Not Implemented: {cell.type}</div>;
+  };
+
+  return (
+    <div 
+      id={cell.id} 
+      className={`cell ${cell._collapsed ? 'collapsed' : ''} ${activeCellId === cell.id ? 'active' : ''}`}
+      onClick={() => setActiveCellId(cell.id)}
+    >
+      <div className="cell-toolbar">
+        {!isSystemCell && (
+          <button 
+            className="cell-collapse-btn" 
+            title={cell._collapsed ? 'Expand' : 'Collapse'}
+            onClick={toggleCollapse}
+          >
+            <ChevronDownIcon className={`cell-collapse-chevron ${cell._collapsed ? 'collapsed' : ''}`} />
+          </button>
+        )}
+        
+        <div className={`cell-badge ${meta.badgeClass}`}>
+          {meta.label}
+        </div>
+        
+        {/* Interactive Cell Name Display (matches project name style) */}
+        {cell.type === 'sql' && (
+          <div 
+            onClick={() => {
+              setTempName(cell.name || `table_${idx}`);
+              setIsRenameModalOpen(true);
+            }}
+            className="cell-name-display"
+            title="Click to rename cell"
+            style={{ marginLeft: '8px' }}
+          >
+            <span>{cell.name || `table_${idx}`}</span>
+            <Edit2 size={12} style={{ color: 'var(--text-muted)' }} />
+          </div>
+        )}
+
+        {/* Run Button (placed after initial buttons on the left to avoid toast overlap) */}
+        {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+          <button 
+            className="btn-action btn-run-cell" 
+            onClick={runSql} 
+            title={cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data"} 
+            style={{ color: 'var(--accent)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px' }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            Run
+          </button>
+        )}
+
+        {/* Spacer & Status */}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '12px', marginRight: '12px' }}>
+          {/* SQL Status Indicator */}
+          {cell.type === 'sql' && cell._lastStatus && (
+            <span className="sql-status-indicator" style={{ margin: 0 }}>
+              <span className={`sql-status-dot dot-${cell._lastStatus.type}`}></span>
+              <span className="sql-status-text">{cell._lastStatus.text}</span>
+            </span>
+          )}
+
+          {/* Status Text (Schema/Chart/Summary) */}
+          <span className="cell-status" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            {/* Status text will go here */}
+          </span>
+        </div>
+        
+        <div className="cell-actions">
+          {/* Cell specific actions go here (Run, Refresh, etc) */}
+
+          {cell.type === 'sql' && (
+            <button className="btn-action" onClick={prettifySql} title="Format SQL (Prettify)">Prettify</button>
+          )}
+          
+          {!isSystemCell && (
+            <>
+              {idx > 0 && (
+                <button className="btn-icon" onClick={() => moveCell('up')}>
+                  <MoveUpIcon />
+                </button>
+              )}
+              {idx < cells.length - 1 && (
+                <button className="btn-icon" onClick={() => moveCell('down')}>
+                  <MoveDownIcon />
+                </button>
+              )}
+              <button className="btn-icon btn-delete" onClick={deleteCell}>
+                <DeleteIcon />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      
+      {!cell._collapsed && (
+        <div className="cell-content">
+          {renderContent()}
+        </div>
+      )}
+
+      {isRenameModalOpen && (
+        <Modal
+          id={`rename-cell-${cell.id}`}
+          title="Rename SQL Cell"
+          isOpen={isRenameModalOpen}
+          onClose={() => setIsRenameModalOpen(false)}
+          size="sm"
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px' }}>
+            <div className="conn-modal-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Cell/Output Name</label>
+              <Input
+                type="text"
+                value={tempName}
+                onChange={(e) => setTempName(e.target.value)}
+                placeholder="Enter new cell name"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    updateCell(cell.id, c => ({ ...c, name: tempName }));
+                    setIsRenameModalOpen(false);
+                  }
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button className="conn-modal-cancel-btn" onClick={() => setIsRenameModalOpen(false)}>
+                Cancel
+              </button>
+              <button 
+                className="btn-primary" 
+                onClick={() => {
+                  updateCell(cell.id, c => ({ ...c, name: tempName }));
+                  setIsRenameModalOpen(false);
+                }}
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+const areEqual = (prevProps: CellWrapperProps, nextProps: CellWrapperProps) => {
+  if (prevProps.cell !== nextProps.cell) return false;
+  if (prevProps.idx !== nextProps.idx) return false;
+  if (prevProps.isConnected !== nextProps.isConnected) return false;
+  if (prevProps.activeCellId !== nextProps.activeCellId) return false;
+  
+  const wasActive = prevProps.activeCellId === prevProps.cell.id;
+  const isActive = nextProps.activeCellId === nextProps.cell.id;
+  if (wasActive !== isActive) return false;
+  
+  if (prevProps.cells.length !== nextProps.cells.length) return false;
+
+  // Chart and summary cells need to update if the list of SQL cells or their names/outputs changed
+  if (prevProps.cell.type === 'chart' || prevProps.cell.type === 'summary') {
+    if (prevProps.cells !== nextProps.cells) return false;
+  }
+
+  return true;
+};
+
+export default React.memo(CellWrapper, areEqual);

@@ -1,0 +1,649 @@
+import React from 'react';
+import type { CellData } from '../../types';
+import DataTable from '../outputs/DataTable';
+import { apiClient } from '../../api/client';
+import { formatElapsed } from '../ui-utils';
+import FkPreviewModal from '../outputs/FkPreviewModal';
+import { getCaretCoordinates } from './caretHelper';
+import AutocompleteDropdown from './AutocompleteDropdown';
+import type { Suggestion } from './AutocompleteDropdown';
+import { getSqlFunctions } from '../sql-functions';
+import { highlightSql } from './sqlHighlighter';
+import { parseSqlAliases, isExpectingTable, formatErrorText } from './sqlParser';
+
+interface SqlCellProps {
+  cell: CellData;
+  updateCell: (id: string, updater: (cell: CellData) => CellData) => void;
+  runSql: () => void;
+  idx?: number;
+  isConnected?: boolean;
+  onPreviewTable?: (tableName: string) => void;
+  isActive?: boolean;
+}
+
+const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTable, isActive }) => {
+  const [fkPreview, setFkPreview] = React.useState<{ schema: string, table: string, column: string, value: string } | null>(null);
+
+  // Autocomplete State
+  const [showAutocomplete, setShowAutocomplete] = React.useState(false);
+  const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
+  const [selectedIndex, setSelectedIndex] = React.useState(0);
+  const [coords, setCoords] = React.useState({ top: 0, left: 0 });
+  const [currentWordInfo, setCurrentWordInfo] = React.useState({ word: '', start: 0, end: 0 });
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const lineNumbersRef = React.useRef<HTMLDivElement>(null);
+  const highlightRef = React.useRef<HTMLPreElement>(null);
+  const [lineCount, setLineCount] = React.useState((cell.content || '').split('\n').length || 1);
+  const localValuesRef = React.useRef<Set<string>>(new Set());
+  const cellRef = React.useRef(cell);
+  React.useEffect(() => {
+    cellRef.current = cell;
+  }, [cell]);
+
+  const [prevIsActive, setPrevIsActive] = React.useState<boolean | undefined>(isActive);
+
+  if (isActive !== prevIsActive) {
+    setPrevIsActive(isActive);
+    if (!isActive) {
+      setShowAutocomplete(false);
+      setSelectedIndex(0);
+    }
+  }
+
+  // Close autocomplete and blur textarea when cell is externally deselected
+  React.useEffect(() => {
+    if (!isActive) {
+      if (textareaRef.current && document.activeElement === textareaRef.current) {
+        textareaRef.current.blur();
+      }
+    }
+  }, [isActive]);
+
+  React.useEffect(() => {
+    if (textareaRef.current) {
+      if (localValuesRef.current.has(cell.content || '')) {
+        localValuesRef.current.delete(cell.content || '');
+        setLineCount((cell.content || '').split('\n').length || 1);
+        return;
+      }
+
+      const start = textareaRef.current.selectionStart;
+      const end = textareaRef.current.selectionEnd;
+      textareaRef.current.value = cell.content || '';
+      textareaRef.current.setSelectionRange(start, end);
+      setLineCount((cell.content || '').split('\n').length || 1);
+      localValuesRef.current.clear();
+    }
+  }, [cell.id, cell.content]);
+
+  const closeAutocomplete = () => {
+    setShowAutocomplete(false);
+    setSelectedIndex(0);
+  };
+
+  const checkAutocomplete = (target: HTMLTextAreaElement) => {
+    const pos = target.selectionStart;
+    const text = target.value;
+    
+    // Find the current word
+    let start = pos - 1;
+    while (start >= 0 && /[\w_]/.test(text[start])) {
+      start--;
+    }
+    start++;
+    
+    const word = text.substring(start, pos);
+    const isCast = start >= 2 && text[start - 1] === ':' && text[start - 2] === ':';
+    const isAfterDot = start >= 1 && text[start - 1] === '.';
+
+    if (word.length > 0 || isCast || isAfterDot) {
+      const matchWord = word.toUpperCase();
+      let matched: Suggestion[];
+
+      if (isCast) {
+        const sqlTypes: Suggestion[] = getSqlFunctions()
+          .filter(f => f.category === 'Data Types')
+          .map(f => ({ label: f.name, kind: 'type' }));
+        matched = sqlTypes.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+      } else {
+        // 1. Parse aliases from the query
+        const aliases = parseSqlAliases(text);
+        
+        // 2. Check if we are typing after a dot (e.g. alias.col)
+        let isAliasColumn = false;
+        let aliasColumns: Suggestion[] = [];
+        if (isAfterDot) {
+          let aliasStart = start - 2;
+          while (aliasStart >= 0 && /[\w_]/.test(text[aliasStart])) {
+            aliasStart--;
+          }
+          aliasStart++;
+          const aliasName = text.substring(aliasStart, start - 1).toUpperCase();
+          if (aliasName.length > 0) {
+            const matchingAlias = aliases.find(a => a.alias.toUpperCase() === aliasName);
+            const targetTableName = matchingAlias ? matchingAlias.tableName.toUpperCase() : aliasName;
+            
+            const cache = apiClient.getSchemaCache();
+            if (cache) {
+              const table = cache.find(t => t.name.toUpperCase() === targetTableName);
+              if (table) {
+                isAliasColumn = true;
+                aliasColumns = table.columns.map(c => ({ label: c.name, kind: 'column' }));
+              }
+            }
+          }
+        }
+        
+        if (isAliasColumn) {
+          matched = aliasColumns.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+        } else {
+          // Check if we are expecting a table name
+          const expectingTable = isExpectingTable(text, start);
+          
+          if (expectingTable) {
+            // Only suggest tables/views/matviews and CTE aliases
+            const list: Suggestion[] = [];
+            const cache = apiClient.getSchemaCache();
+            if (cache) {
+              cache.forEach(t => {
+                list.push({ label: t.name, kind: 'table' });
+              });
+            }
+            aliases.forEach(a => {
+              if (a.isCte) {
+                list.push({ label: a.alias, kind: 'table' });
+              }
+            });
+            // Deduplicate
+            const unique = new Map<string, Suggestion>();
+            list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
+            const filteredSuggestions = Array.from(unique.values());
+            matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+          } else {
+            // Suggest everything: tables, columns, keywords, and all table aliases
+            const list: Suggestion[] = [];
+            const cache = apiClient.getSchemaCache();
+            if (cache) {
+              cache.forEach(t => {
+                list.push({ label: t.name, kind: 'table' });
+                t.columns.forEach(c => {
+                  list.push({ label: c.name, kind: 'column' });
+                });
+              });
+            }
+            // Add all table aliases
+            aliases.forEach(a => {
+              list.push({ label: a.alias, kind: 'table' });
+            });
+            
+            // Add functions/keywords
+            getSqlFunctions().forEach(f => {
+              list.push({ label: f.name, kind: 'keyword' });
+            });
+            const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'IN', 'IS NULL', 'IS NOT NULL', 'WITH', 'UNION', 'ALL'];
+            keywords.forEach(k => list.push({ label: k, kind: 'keyword' }));
+            
+            // Deduplicate
+            const unique = new Map<string, Suggestion>();
+            list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
+            const filteredSuggestions = Array.from(unique.values());
+            matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+          }
+        }
+      }
+      
+      if (matched.length > 0) {
+        const caret = getCaretCoordinates(target, pos);
+        setCoords({ top: caret.top + caret.height, left: caret.left });
+        setSuggestions(matched);
+        setSelectedIndex(0);
+        setCurrentWordInfo({ word, start, end: pos });
+        setShowAutocomplete(true);
+      } else {
+        closeAutocomplete();
+      }
+    } else {
+      closeAutocomplete();
+    }
+  };
+
+  const handleEditorChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    localValuesRef.current.add(e.target.value);
+    if (localValuesRef.current.size > 50) {
+      const first = localValuesRef.current.values().next().value;
+      if (first !== undefined) {
+        localValuesRef.current.delete(first);
+      }
+    }
+    updateCell(cell.id, c => ({ ...c, content: e.target.value }));
+    checkAutocomplete(e.target);
+    setLineCount(e.target.value.split('\n').length || 1);
+  };
+
+  const handleScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
+    if (lineNumbersRef.current) {
+      lineNumbersRef.current.scrollTop = e.currentTarget.scrollTop;
+    }
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = e.currentTarget.scrollTop;
+      highlightRef.current.scrollLeft = e.currentTarget.scrollLeft;
+    }
+    if (showAutocomplete) {
+      setShowAutocomplete(false);
+    }
+  };
+
+  const handleKeyUp = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Backspace') {
+      checkAutocomplete(e.currentTarget);
+    }
+  };
+
+  const insertSuggestion = React.useCallback((suggestion: Suggestion) => {
+    if (!textareaRef.current) return;
+    const currentCell = cellRef.current;
+    const text = currentCell.content || '';
+    const before = text.substring(0, currentWordInfo.start);
+    const after = text.substring(currentWordInfo.end);
+    
+    // Insert text
+    let insertText = suggestion.label;
+    
+    // For functions, add parens if not present
+    if (suggestion.kind === 'keyword' && getSqlFunctions().some(f => f.name === suggestion.label)) {
+       insertText += '()';
+    }
+
+    const newContent = before + insertText + after;
+    updateCell(currentCell.id, c => ({ ...c, content: newContent }));
+    closeAutocomplete();
+
+    // Fix cursor position after React re-render
+    const newPos = currentWordInfo.start + insertText.length;
+    // if function, put cursor inside parens
+    const finalPos = insertText.endsWith('()') ? newPos - 1 : newPos;
+
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(finalPos, finalPos);
+      }
+    });
+  }, [updateCell, currentWordInfo]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showAutocomplete && suggestions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex(prev => (prev + 1) % suggestions.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex(prev => (prev - 1 + suggestions.length) % suggestions.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insertSuggestion(suggestions[selectedIndex]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAutocomplete();
+        return;
+      }
+    }
+
+    if (!showAutocomplete && e.key === 'Escape') {
+      e.stopPropagation();
+      e.currentTarget.blur();
+      return;
+    }
+
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runSql();
+    }
+
+    if (!showAutocomplete && e.key === 'Tab') {
+      e.preventDefault();
+      const textarea = e.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const val = textarea.value;
+
+      if (start === end) {
+        if (e.shiftKey) {
+          const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+          const spacesToRemove = Math.min(2, start - lineStart);
+          let removed = 0;
+          for (let i = 0; i < spacesToRemove; i++) {
+            if (val[start - 1 - i] === ' ') removed++;
+            else break;
+          }
+          if (removed > 0) {
+            const newValue = val.substring(0, start - removed) + val.substring(end);
+            updateCell(cell.id, c => ({ ...c, content: newValue }));
+            requestAnimationFrame(() => {
+              if (textareaRef.current) {
+                textareaRef.current.setSelectionRange(start - removed, start - removed);
+              }
+            });
+          }
+        } else {
+          const newValue = val.substring(0, start) + '  ' + val.substring(end);
+          updateCell(cell.id, c => ({ ...c, content: newValue }));
+          requestAnimationFrame(() => {
+            if (textareaRef.current) {
+              textareaRef.current.setSelectionRange(start + 2, start + 2);
+            }
+          });
+        }
+      } else {
+        const startLineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const endLineEnd = val.indexOf('\n', end);
+        const actualEndLineEnd = endLineEnd !== -1 ? endLineEnd : val.length;
+        const linesStr = val.substring(startLineStart, actualEndLineEnd);
+        const lines = linesStr.split('\n');
+        
+        let newLinesStr = '';
+        if (e.shiftKey) {
+          newLinesStr = lines.map(l => l.startsWith('  ') ? l.substring(2) : (l.startsWith(' ') ? l.substring(1) : l)).join('\n');
+        } else {
+          newLinesStr = lines.map(l => '  ' + l).join('\n');
+        }
+        
+        const newValue = val.substring(0, startLineStart) + newLinesStr + val.substring(actualEndLineEnd);
+        updateCell(cell.id, c => ({ ...c, content: newValue }));
+        requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.setSelectionRange(startLineStart, startLineStart + newLinesStr.length);
+          }
+        });
+      }
+    }
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLTextAreaElement>) => {
+    if (e.metaKey || e.ctrlKey) {
+      const textarea = e.currentTarget;
+      const pos = textarea.selectionStart;
+      const content = cell.content || '';
+
+      const regex = /(?:"[^"]+"|[\w_$]+)(?:\.(?:"[^"]+"|[\w_$]+))*/g;
+      let match;
+      while ((match = regex.exec(content)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        if (pos >= start && pos <= end) {
+          if (onPreviewTable) {
+            let tblName = match[0];
+            if (tblName.startsWith('"') && tblName.endsWith('"')) {
+              tblName = tblName.slice(1, -1);
+            }
+            onPreviewTable(tblName);
+          }
+          break;
+        }
+      }
+    }
+  };
+
+  const handleSort = React.useCallback(async (column: string, direction: string) => {
+    const currentCell = cellRef.current;
+    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Sorting...' } }));
+    try {
+      const isReset = direction === 'RESET';
+      const res = await apiClient.execute(
+        currentCell.content, 
+        currentCell.name || 'table', 
+        isReset ? undefined : column, 
+        isReset ? undefined : direction
+      );
+      updateCell(currentCell.id, c => ({ 
+        ...c, 
+        _outputData: res, 
+        _lastStatus: { 
+          type: 'success', 
+          text: isReset 
+            ? `Sort reset in ${formatElapsed(res.elapsedMs)}` 
+            : `Sorted by ${column} ${direction} in ${formatElapsed(res.elapsedMs)}` 
+        } 
+      }));
+    } catch {
+      updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'error', text: 'Sort Failed' } }));
+    }
+  }, [updateCell]);
+
+  const handleFilter = React.useCallback(async (expr: string) => {
+    const currentCell = cellRef.current;
+    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Filtering...' } }));
+    try {
+      const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, expr);
+      updateCell(currentCell.id, c => ({ 
+        ...c, 
+        _outputData: res, 
+        _lastStatus: { 
+          type: 'success', 
+          text: expr 
+            ? `Filtered in ${formatElapsed(res.elapsedMs)}` 
+            : `Filter cleared in ${formatElapsed(res.elapsedMs)}` 
+        } 
+      }));
+    } catch {
+      updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'error', text: 'Filter Failed' } }));
+    }
+  }, [updateCell]);
+
+  const handleProfileColumn = React.useCallback(async (filterExpr?: string) => {
+    const currentCell = cellRef.current;
+    const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, filterExpr, true);
+    if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
+    return res.rows[0];
+  }, []);
+
+  const handleFkClick = React.useCallback((schema: string, table: string, column: string, value: string) => {
+    setFkPreview({ schema, table, column, value });
+  }, []);
+
+  const handleErrorContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const linkEl = target.closest('.db-object-link');
+    if (linkEl) {
+      const name = linkEl.getAttribute('data-name');
+      const type = linkEl.getAttribute('data-type') || 'unknown';
+      if (name) {
+        window.dispatchEvent(
+          new CustomEvent('open-ddl', {
+            detail: { tableName: name, tableType: type, schemaName: 'public' }
+          })
+        );
+      }
+    }
+  };
+
+  const contentHeight = Math.max(250, lineCount * 21 + 32);
+
+  const hasOutput = !!cell._outputData;
+
+  return (
+    <div>
+      <div 
+        className={`sql-editor ${hasOutput ? 'has-output' : 'no-output'}`}
+        style={{ 
+          height: `${contentHeight}px`,
+          borderBottom: hasOutput ? '1px solid var(--border-color)' : 'none', 
+          borderBottomLeftRadius: hasOutput ? '0' : 'var(--border-radius-md)',
+          borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)',
+          display: 'flex', 
+          position: 'relative', 
+          backgroundColor: '#1e1e1e' 
+        }}
+      >
+        <div 
+          ref={lineNumbersRef}
+          style={{
+            padding: '12px 8px',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '14px',
+            lineHeight: '1.5',
+            color: '#6e7681',
+            backgroundColor: '#1e1e1e',
+            borderRight: '1px solid #30363d',
+            textAlign: 'right',
+            userSelect: 'none',
+            overflow: 'hidden',
+            width: '40px',
+            flexShrink: 0,
+            borderBottomLeftRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+          }}
+        >
+          {Array.from({ length: lineCount }).map((_, i) => (
+            <div key={i}>{i + 1}</div>
+          ))}
+        </div>
+        <div style={{ flex: 1, position: 'relative' }}>
+          <pre
+            ref={highlightRef}
+            aria-hidden="true"
+            style={{
+              margin: 0,
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              padding: '12px 16px',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '14px',
+              lineHeight: '1.5',
+              letterSpacing: 'inherit',
+              wordSpacing: 'inherit',
+              tabSize: 4,
+              MozTabSize: 4,
+              whiteSpace: 'pre',
+              overflowWrap: 'normal',
+              overflowX: 'hidden',
+              overflowY: 'hidden',
+              boxSizing: 'border-box',
+              pointerEvents: 'none',
+              color: 'var(--text-main)',
+              borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+            }}
+          >
+            {highlightSql(cell.content || '')}
+          </pre>
+          <textarea
+            className="sqlnb-editor-textarea"
+            id={`sqlnb-textarea-${cell.id}`}
+            ref={textareaRef}
+            defaultValue={cell.content}
+            onChange={handleEditorChange}
+            onScroll={handleScroll}
+            onKeyDown={handleKeyDown}
+            onKeyUp={handleKeyUp}
+            onClick={(e) => {
+              handleClick(e);
+              checkAutocomplete(e.currentTarget);
+            }}
+            onDrop={(e) => {
+              const target = e.currentTarget;
+              requestAnimationFrame(() => {
+                const newValue = target.value;
+                updateCell(cell.id, c => ({ ...c, content: newValue }));
+                localValuesRef.current.add(newValue);
+                setLineCount(newValue.split('\n').length || 1);
+                target.focus();
+              });
+            }}
+            onBlur={() => {
+              // Delay blur to allow autocomplete clicks
+              setTimeout(() => setShowAutocomplete(false), 200);
+            }}
+            spellCheck={false}
+            style={{
+              display: 'block',
+              margin: 0,
+              width: '100%',
+              height: '100%',
+              padding: '12px 16px',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '14px',
+              lineHeight: '1.5',
+              letterSpacing: 'inherit',
+              wordSpacing: 'inherit',
+              tabSize: 4,
+              MozTabSize: 4,
+              color: 'transparent',
+              WebkitTextFillColor: 'transparent',
+              caretColor: 'var(--text-main)',
+              backgroundColor: 'transparent',
+              border: 'none',
+              resize: 'none',
+              outline: 'none',
+              whiteSpace: 'pre',
+              overflowWrap: 'normal',
+              overflowX: 'auto',
+              overflowY: 'auto',
+              boxSizing: 'border-box',
+              borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+            }}
+            placeholder="Enter SQL script here..."
+          />
+          {showAutocomplete && (
+            <AutocompleteDropdown
+              suggestions={suggestions}
+              selectedIndex={selectedIndex}
+              top={coords.top}
+              left={coords.left}
+              onSelect={insertSuggestion}
+            />
+          )}
+        </div>
+      </div>
+      
+      {cell._outputData && !cell._outputData.error && (
+        <DataTable 
+          idx={(() => {
+            const parsed = parseInt(cell.id);
+            if (!isNaN(parsed)) return parsed;
+            let hash = 0;
+            for (let i = 0; i < cell.id.length; i++) {
+              hash = (hash << 5) - hash + cell.id.charCodeAt(i);
+              hash |= 0;
+            }
+            return Math.abs(hash);
+          })()} 
+          data={cell._outputData} 
+          onSort={handleSort}
+          onFilter={handleFilter}
+          onProfile={handleProfileColumn}
+          onFkClick={handleFkClick}
+          lastStatus={cell._lastStatus}
+        />
+      )}
+      {cell._outputData && cell._outputData.error && (
+        <div 
+          onClick={handleErrorContainerClick}
+          dangerouslySetInnerHTML={{ __html: formatErrorText(cell._outputData.error) }}
+          style={{ padding: 16, color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: 13, whiteSpace: 'pre-wrap' }}
+        />
+      )}
+      {fkPreview && (
+        <FkPreviewModal
+          schema={fkPreview.schema}
+          table={fkPreview.table}
+          column={fkPreview.column}
+          value={fkPreview.value}
+          onClose={() => setFkPreview(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+
+
+export default React.memo(SqlCell);

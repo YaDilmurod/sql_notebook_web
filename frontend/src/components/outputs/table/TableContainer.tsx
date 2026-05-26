@@ -1,0 +1,754 @@
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
+import type { ExecuteResult } from '../../../api/client';
+import { apiClient } from '../../../api/client';
+import { oidToType } from '../../ui-utils';
+import type { CellStatus } from '../../../types';
+import TableHeader from './TableHeader';
+import TableCell from './TableCell';
+import SortMenu from './SortMenu';
+import ProfilePopup from './ProfilePopup';
+import FilterBar from './FilterBar';
+import AggregatesBar from './AggregatesBar';
+import AutocompleteDropdown from '../../cells/AutocompleteDropdown';
+import type { Suggestion } from '../../cells/AutocompleteDropdown';
+
+// Import maps from table-state to maintain selection/filtering across re-renders
+import { pinnedColumnsMap, activeFilters } from './table-state';
+
+interface TableContainerProps {
+  idx: number;
+  data: ExecuteResult;
+  onSort?: (column: string, direction: string) => void;
+  onFilter?: (expr: string) => void;
+  onProfile?: (filterExpr?: string) => Promise<Record<string, unknown>>;
+  onFkClick?: (schema: string, table: string, column: string, value: string) => void;
+  lastStatus?: CellStatus;
+}
+
+const isPrimaryKey = (tableID: number, columnID: number) => {
+  if (!tableID || !columnID) return false;
+  const pks = apiClient.getPrimaryKeys();
+  return pks.some((pk) => pk.tableOid === tableID && pk.columnId === columnID);
+};
+
+const getForeignKeyInfo = (tableID: number, columnID: number) => {
+  if (!tableID || !columnID) return null;
+  const fks = apiClient.getForeignKeys();
+  const fk = fks.find((fk) => fk.sourceTableOid === tableID && fk.sourceColumnId === columnID);
+  return fk || null;
+};
+
+const TableContainer: React.FC<TableContainerProps> = ({
+  idx,
+  data,
+  onSort,
+  onFilter,
+  onProfile,
+  onFkClick,
+  lastStatus
+}) => {
+  const { rows = [], fields = [], elapsedMs = 0, hasMore = false, currentSort } = data;
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // --- 1. Selection & Drag-Select States ---
+  const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set());
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartCell = useRef<{ row: number; col: string } | null>(null);
+  const lastClickedCell = useRef<{ row: number; col: string } | null>(null);
+  const baseSelection = useRef<Set<string>>(new Set());
+
+  // --- 1.1. Pagination States ---
+  const [currentPage, setCurrentPage] = useState(0);
+  const pageSize = 50;
+
+  const [prevRows, setPrevRows] = useState(rows);
+  if (rows !== prevRows) {
+    setPrevRows(rows);
+    setCurrentPage(0);
+  }
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  }, [rows, currentPage]);
+
+
+  // --- 2. Pinning & Sticky Layout States ---
+  const [pinnedColumns, setPinnedColumns] = useState<string[]>(
+    () => pinnedColumnsMap.get(idx) || []
+  );
+  const [pinnedOffsets, setPinnedOffsets] = useState<Record<string, number>>({});
+
+  // Sync state & global map for pinning
+  const updatePinnedColumns = useCallback((cols: string[]) => {
+    setPinnedColumns(cols);
+    pinnedColumnsMap.set(idx, cols);
+  }, [idx]);
+
+  // --- 3. Sort & Profile Menus States ---
+  const [sortMenu, setSortMenu] = useState<{
+    colName: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  const [profilePopup, setProfilePopup] = useState<{
+    colName: string;
+    loading: boolean;
+    error: string | null;
+    data: Record<string, unknown> | null;
+    top?: number;
+    left?: number;
+  } | null>(null);
+
+
+  // --- 4. Autocomplete Dropdown State ---
+  const [acState, setAcState] = useState<{
+    show: boolean;
+    suggestions: Suggestion[];
+    selectedIndex: number;
+    coords: { top: number; left: number };
+    width: number;
+    onSelect: (s: Suggestion) => void;
+  }>({
+    show: false,
+    suggestions: [],
+    selectedIndex: 0,
+    coords: { top: 0, left: 0 },
+    width: 0,
+    onSelect: () => {}
+  });
+
+
+  // --- 5. Data & Field Processing ---
+  const originalHeaders = useMemo(() => {
+    return fields && fields.length > 0
+      ? fields.map((f) => f.name)
+      : (rows && rows[0] ? Object.keys(rows[0]) : []);
+  }, [fields, rows]);
+
+  const dataTypeMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (fields) {
+      for (const f of fields) {
+        map[f.name] = oidToType(f.dataTypeID || 0);
+      }
+    }
+    return map;
+  }, [fields]);
+
+  const fieldInfoMap = useMemo(() => {
+    const map: Record<string, { tableID: number; columnID: number }> = {};
+    if (fields) {
+      for (const f of fields) {
+        map[f.name] = { tableID: f.tableID || 0, columnID: f.columnID || 0 };
+      }
+    }
+    return map;
+  }, [fields]);
+
+  const pinnedHeaders = useMemo(() => {
+    return pinnedColumns.filter((h: string) => originalHeaders.includes(h));
+  }, [pinnedColumns, originalHeaders]);
+
+  const unpinnedHeaders = useMemo(() => {
+    return originalHeaders.filter((h: string) => !pinnedColumns.includes(h));
+  }, [pinnedColumns, originalHeaders]);
+
+  const headers = useMemo(() => {
+    return [...pinnedHeaders, ...unpinnedHeaders];
+  }, [pinnedHeaders, unpinnedHeaders]);
+
+  // --- 6. Sticky Position Calculator ---
+  useLayoutEffect(() => {
+    const measureOffsets = () => {
+      if (pinnedHeaders.length === 0 || !gridRef.current) {
+        setPinnedOffsets({});
+        return;
+      }
+      // Note: thEls[0] is the Select All checkbox header column.
+      // Pinning styles apply to the actual data columns starting at thEls[1]
+      const thEls = gridRef.current.querySelectorAll('thead th');
+      const offsets: Record<string, number> = {};
+      let cumulativeLeft = 0;
+      for (let i = 0; i < pinnedHeaders.length; i++) {
+        const colName = pinnedHeaders[i];
+        const thEl = thEls[i + 1] as HTMLElement | undefined;
+        if (thEl) {
+          offsets[colName] = cumulativeLeft;
+          cumulativeLeft += thEl.offsetWidth || 150;
+        }
+      }
+      setPinnedOffsets(offsets);
+    };
+
+    measureOffsets();
+    window.addEventListener('resize', measureOffsets);
+    return () => {
+      window.removeEventListener('resize', measureOffsets);
+    };
+  }, [pinnedHeaders, rows]);
+
+  // --- 7. Selection Helpers & Handlers ---
+  const getCellKey = (r: number, c: string) => `${r}:${c}`;
+
+  const clearSelection = useCallback(() => {
+    setSelectedCells(new Set());
+  }, []);
+
+  const handleCellMouseDown = useCallback(
+    (e: React.MouseEvent, row: number, col: string) => {
+      if (e.button !== 0) return; // Only trigger selection on left-click
+      
+      e.preventDefault();
+      setIsDragging(true);
+      const key = getCellKey(row, col);
+      const isMetaKey = e.metaKey || e.ctrlKey;
+      
+      if (e.shiftKey && lastClickedCell.current) {
+        dragStartCell.current = lastClickedCell.current;
+        const startRow = Math.min(dragStartCell.current.row, row);
+        const endRow = Math.max(dragStartCell.current.row, row);
+        const startColIdx = Math.min(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+        const endColIdx = Math.max(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+
+        const nextSelection = isMetaKey ? new Set(selectedCells) : new Set<string>();
+        for (let r = startRow; r <= endRow; r++) {
+          for (let cIdx = startColIdx; cIdx <= endColIdx; cIdx++) {
+            const c = headers[cIdx];
+            if (c) nextSelection.add(getCellKey(r, c));
+          }
+        }
+        setSelectedCells(nextSelection);
+      } else if (isMetaKey) {
+        dragStartCell.current = { row, col };
+        lastClickedCell.current = { row, col };
+        baseSelection.current = new Set(selectedCells);
+        
+        const nextSelection = new Set(selectedCells);
+        if (nextSelection.has(key)) {
+          nextSelection.delete(key);
+        } else {
+          nextSelection.add(key);
+        }
+        setSelectedCells(nextSelection);
+      } else {
+        dragStartCell.current = { row, col };
+        lastClickedCell.current = { row, col };
+        baseSelection.current = new Set();
+        
+        const nextSelection = new Set<string>();
+        nextSelection.add(key);
+        setSelectedCells(nextSelection);
+      }
+    },
+    [headers, selectedCells]
+  );
+
+  const handleCellMouseEnter = useCallback(
+    (e: React.MouseEvent, row: number, col: string) => {
+      if (!isDragging || !dragStartCell.current) return;
+
+      const startRow = Math.min(dragStartCell.current.row, row);
+      const endRow = Math.max(dragStartCell.current.row, row);
+      const startColIdx = Math.min(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+      const endColIdx = Math.max(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+
+      const isMetaKey = e.metaKey || e.ctrlKey;
+      const nextSelection = isMetaKey ? new Set(baseSelection.current) : new Set<string>();
+
+      for (let r = startRow; r <= endRow; r++) {
+        for (let cIdx = startColIdx; cIdx <= endColIdx; cIdx++) {
+          const c = headers[cIdx];
+          if (c) nextSelection.add(getCellKey(r, c));
+        }
+      }
+      setSelectedCells(nextSelection);
+    },
+    [isDragging, headers]
+  );
+
+  useEffect(() => {
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  const handleSelectAll = useCallback(() => {
+    const totalCells = rows.length * headers.length;
+    if (selectedCells.size === totalCells) {
+      clearSelection();
+    } else {
+      const nextSelection = new Set<string>();
+      for (let r = 0; r < rows.length; r++) {
+        for (const h of headers) {
+          nextSelection.add(getCellKey(r, h));
+        }
+      }
+      setSelectedCells(nextSelection);
+    }
+  }, [rows.length, headers, selectedCells.size, clearSelection]);
+
+  // Click outside to clear selections and close popups
+  useEffect(() => {
+    const handleDocumentClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !target.closest('.sqlnb-filter-autocomplete')
+      ) {
+        clearSelection();
+      }
+    };
+    document.addEventListener('click', handleDocumentClick);
+    return () => {
+      document.removeEventListener('click', handleDocumentClick);
+    };
+  }, [clearSelection]);
+
+  // --- 8. Pinning Toggle Action ---
+  const handlePinClick = useCallback((col: string) => {
+    const currentPinned = [...pinnedColumns];
+    const pinIdx = currentPinned.indexOf(col);
+    if (pinIdx >= 0) {
+      currentPinned.splice(pinIdx, 1);
+    } else {
+      currentPinned.push(col);
+    }
+    updatePinnedColumns(currentPinned);
+  }, [pinnedColumns, updatePinnedColumns]);
+
+  // --- 9. Popups Position Calculators ---
+  const handleSortToggleClick = useCallback((e: React.MouseEvent, col: string) => {
+    e.stopPropagation();
+    if (sortMenu && sortMenu.colName === col) {
+      setSortMenu(null);
+      return;
+    }
+    
+    setProfilePopup(null);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const top = rect.bottom + 4;
+    const menuWidth = 160;
+    const left = rect.left + menuWidth > window.innerWidth
+      ? rect.right - menuWidth
+      : rect.left;
+
+    setSortMenu({ colName: col, top, left });
+  }, [sortMenu]);
+
+  const handleProfileClick = useCallback(async (e: React.MouseEvent, col: string) => {
+    e.stopPropagation();
+    if (profilePopup && profilePopup.colName === col) {
+      setProfilePopup(null);
+      return;
+    }
+
+    setSortMenu(null);
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const top = rect.bottom + 6;
+    const popupWidth = 280;
+    const left = rect.left + popupWidth > window.innerWidth
+      ? rect.right - popupWidth
+      : rect.left;
+
+    // Open immediately in loading state
+    setProfilePopup({
+      colName: col,
+      loading: true,
+      error: null,
+      data: null,
+      top,
+      left
+    });
+
+    if (onProfile) {
+      try {
+        const stats = await onProfile(activeFilters.get(idx) || undefined);
+        setProfilePopup({
+          colName: col,
+          loading: false,
+          error: null,
+          data: stats,
+          top,
+          left
+        });
+      } catch (err: unknown) {
+        setProfilePopup({
+          colName: col,
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+          data: null,
+          top,
+          left
+        });
+      }
+    } else {
+      setProfilePopup({
+        colName: col,
+        loading: false,
+        error: null,
+        data: null,
+        top,
+        left
+      });
+    }
+  }, [profilePopup, onProfile, idx]);
+
+  // --- 10. Data Exports XML/CSV Generator ---
+  const handleExport = useCallback((format: 'excel' | 'csv') => {
+    if (!rows || rows.length === 0) return;
+    const cellName = `export_${idx}`;
+
+    if (format === 'csv') {
+      const escCsv = (val: unknown): string => {
+        if (val === null || val === undefined) return '';
+        const str = String(val);
+        if (str.includes(',') || str.includes('\n') || str.includes('"')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      const csvLines = [headers.join(',')];
+      for (const row of rows) {
+        csvLines.push(headers.map((h) => escCsv(row[h])).join(','));
+      }
+      const csv = csvLines.join('\n');
+      
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cellName}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } else if (format === 'excel') {
+      const escXml = (v: unknown): string => {
+        if (v === null || v === undefined) return '';
+        return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      };
+      
+      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+      xml += '<?mso-application progid="Excel.Sheet"?>\n';
+      xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n';
+      xml += '  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n';
+      xml += `<Worksheet ss:Name="${escXml(cellName)}">\n<Table>\n`;
+      
+      // Header row
+      xml += '<Row>\n';
+      for (const h of headers) {
+        xml += `  <Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>\n`;
+      }
+      xml += '</Row>\n';
+      
+      // Data rows
+      for (const row of rows) {
+        xml += '<Row>\n';
+        for (const h of headers) {
+          const val = row[h];
+          if (val === null || val === undefined) {
+            xml += '  <Cell><Data ss:Type="String"></Data></Cell>\n';
+          } else if (typeof val === 'number') {
+            xml += `  <Cell><Data ss:Type="Number">${val}</Data></Cell>\n`;
+          } else {
+            xml += `  <Cell><Data ss:Type="String">${escXml(val)}</Data></Cell>\n`;
+          }
+        }
+        xml += '</Row>\n';
+      }
+      xml += '</Table>\n</Worksheet>\n</Workbook>';
+
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cellName}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  }, [idx, headers, rows]);
+
+  return (
+    <div
+      ref={containerRef}
+      id={`sqlnb-advanced-table-${idx}`}
+      tabIndex={0}
+      style={{
+        fontFamily: 'var(--font-sans)',
+        color: 'var(--text-main)',
+        outline: 'none',
+        position: 'relative'
+      }}
+    >
+      <div className="sqlnb-data-wrapper sqlnb-border-all" style={{ border: '1px solid var(--border-color)', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        {/* Table Toolbar */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '6px 12px',
+          background: 'var(--bg-surface-hover)',
+          borderBottom: '1px solid var(--border-color)',
+        }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-muted)' }}>
+              <path d="M3 3h18v18H3z"/>
+              <path d="M21 9H3M21 15H3M12 3v18"/>
+            </svg>
+            Data Grid
+          </span>
+
+        </div>
+        <div ref={gridRef} className="sqlnb-table-container" style={{ maxHeight: '400px', overflow: 'auto', background: 'var(--bg-surface)', overscrollBehavior: 'auto', flexShrink: 1 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', whiteSpace: 'nowrap' }}>
+            <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', boxShadow: '0 1px 0 var(--border-color)', zIndex: 4 }}>
+              <tr>
+                <th
+                  className="sqlnb-select-all-th"
+                  style={{
+                    padding: '6px 8px',
+                    borderBottom: '2px solid var(--border-color)',
+                    borderRight: '1px solid var(--border-color)',
+                    textAlign: 'center',
+                    width: '48px',
+                    minWidth: '48px',
+                    maxWidth: '48px',
+                    boxSizing: 'border-box',
+                    overflow: 'hidden'
+                  }}
+                  title="Select All"
+                >
+                  <span
+                    className={`sqlnb-select-all ${selectedCells.size === rows.length * headers.length ? 'sqlnb-all-selected' : ''}`}
+                    onClick={handleSelectAll}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                      <path d="M9 12l2 2 4-4" />
+                    </svg>
+                  </span>
+                </th>
+                
+                {headers.map((h) => {
+                  const fi = fieldInfoMap[h];
+                  const hasFi = !!fi;
+                  const isPk = hasFi && isPrimaryKey(fi.tableID, fi.columnID);
+                  const fk = hasFi ? getForeignKeyInfo(fi.tableID, fi.columnID) : null;
+
+                  return (
+                    <TableHeader
+                      key={h}
+                      colName={h}
+                      dataType={dataTypeMap[h] || ''}
+                      isPinned={pinnedHeaders.includes(h)}
+                      leftOffset={pinnedOffsets[h]}
+                      isPrimaryKey={isPk}
+                      isForeignKey={!!fk}
+                      fkInfo={fk}
+                      sortDirection={currentSort && currentSort.column === h ? currentSort.direction : null}
+                      onPinClick={handlePinClick}
+                      onSortToggleClick={handleSortToggleClick}
+                      onProfileClick={handleProfileClick}
+                    />
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedRows.map((row, relativeIdx) => {
+                const i = currentPage * pageSize + relativeIdx;
+                const bg = i % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-surface-hover)';
+                return (
+                  <tr key={i}>
+                    <td
+                      className="sqlnb-rownum"
+                      style={{
+                        padding: '4px 8px',
+                        borderBottom: '1px solid var(--border-color)',
+                        borderRight: '1px solid var(--border-color)',
+                        background: bg,
+                        color: 'var(--text-subtle)',
+                        fontSize: '11px',
+                        textAlign: 'right',
+                        userSelect: 'none',
+                        width: '48px',
+                        minWidth: '48px',
+                        maxWidth: '48px',
+                        boxSizing: 'border-box',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {i + 1}
+                    </td>
+                    
+                    {headers.map((h) => {
+                      const fi = fieldInfoMap[h];
+                      const fk = fi ? getForeignKeyInfo(fi.tableID, fi.columnID) : null;
+                      const cellKey = getCellKey(i, h);
+
+                      return (
+                        <TableCell
+                          key={h}
+                          rowIdx={i}
+                          colName={h}
+                          value={row[h]}
+                          isPinned={pinnedHeaders.includes(h)}
+                          leftOffset={pinnedOffsets[h]}
+                          isSelected={selectedCells.has(cellKey)}
+                          bg={bg}
+                          fkInfo={fk}
+                          onMouseDown={handleCellMouseDown}
+                          onMouseEnter={handleCellMouseEnter}
+                          onFkClick={onFkClick}
+                        />
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Bar */}
+        {rows.length > pageSize && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '6px 12px',
+            background: 'var(--bg-surface)',
+            borderBottom: '1px solid var(--border-color)',
+            fontSize: '12px',
+            color: 'var(--text-muted)',
+            userSelect: 'none'
+          }}>
+            <button
+              onClick={() => setCurrentPage(0)}
+              disabled={currentPage === 0}
+              className="btn-action"
+              style={{ padding: '3px 8px', fontSize: '11px' }}
+              title="First Page"
+            >
+              « First
+            </button>
+            <button
+              onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+              disabled={currentPage === 0}
+              className="btn-action"
+              style={{ padding: '3px 8px', fontSize: '11px' }}
+              title="Previous Page"
+            >
+              ‹ Prev
+            </button>
+            <span style={{ margin: '0 8px' }}>
+              Page <strong>{currentPage + 1}</strong> of <strong>{Math.ceil(rows.length / pageSize)}</strong>
+            </span>
+            <button
+              onClick={() => setCurrentPage(prev => Math.min(Math.ceil(rows.length / pageSize) - 1, prev + 1))}
+              disabled={currentPage >= Math.ceil(rows.length / pageSize) - 1}
+              className="btn-action"
+              style={{ padding: '3px 8px', fontSize: '11px' }}
+              title="Next Page"
+            >
+              Next ›
+            </button>
+            <button
+              onClick={() => setCurrentPage(Math.ceil(rows.length / pageSize) - 1)}
+              disabled={currentPage >= Math.ceil(rows.length / pageSize) - 1}
+              className="btn-action"
+              style={{ padding: '3px 8px', fontSize: '11px' }}
+              title="Last Page"
+            >
+              Last »
+            </button>
+          </div>
+        )}
+
+        
+        {/* Filtering input bar */}
+        <FilterBar
+          idx={idx}
+          columns={originalHeaders}
+          activeFilter={activeFilters.get(idx) || ''}
+          onFilter={(expr) => {
+            if (expr) {
+              activeFilters.set(idx, expr);
+            } else {
+              activeFilters.delete(idx);
+            }
+            if (onFilter) onFilter(expr);
+          }}
+          setAcState={setAcState}
+        />
+
+        {/* Aggregates bar */}
+        <AggregatesBar
+          idx={idx}
+          rows={rows}
+          columns={headers}
+          elapsedMs={elapsedMs}
+          hasMore={hasMore}
+          totalRowCount={data.totalRowCount}
+          selectedCells={selectedCells}
+          onExport={handleExport}
+          lastStatus={lastStatus}
+        />
+      </div>
+
+      {/* Popovers & Dropdowns */}
+      {sortMenu && (
+        <SortMenu
+          colName={sortMenu.colName}
+          sortDirection={currentSort && currentSort.column === sortMenu.colName ? currentSort.direction : null}
+          top={sortMenu.top}
+          left={sortMenu.left}
+          onSortSelect={(col, dir) => {
+            activeFilters.delete(idx);
+            if (onSort) onSort(col, dir);
+          }}
+          onClose={() => setSortMenu(null)}
+        />
+      )}
+
+
+
+      {acState.show && (
+        <AutocompleteDropdown
+          suggestions={acState.suggestions}
+          selectedIndex={acState.selectedIndex}
+          top={acState.coords.top}
+          left={acState.coords.left}
+          width={acState.width}
+          position="fixed"
+          onSelect={acState.onSelect}
+        />
+      )}
+
+      {profilePopup && (
+        <ProfilePopup
+          colName={profilePopup.colName}
+          profileData={profilePopup.data}
+          loading={profilePopup.loading}
+          error={profilePopup.error}
+          onClose={() => setProfilePopup(null)}
+          top={profilePopup.top}
+          left={profilePopup.left}
+          position="fixed"
+        />
+      )}
+    </div>
+  );
+};
+
+export default React.memo(TableContainer);
