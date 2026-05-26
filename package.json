@@ -1,0 +1,13 @@
+{
+  "name": "sql-notebook-web-root",
+  "version": "1.0.0",
+  "description": "SQL Notebook Web Client root workspace",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm install --prefix backend && npm install --prefix frontend",
+    "start": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

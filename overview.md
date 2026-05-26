@@ -12,9 +12,9 @@ Here is a quick overview of the components in the codebase and the purpose of th
 - **Role:** It manages the connections to your PostgreSQL databases, executes SQL statements safely (including wrapping queries for sorting, filtering, and page limit operations), performs metadata analysis for schema navigation, and executes server-side aggregations for charts.
 - **Port:** Runs locally on http://localhost:3003.
 
-## 🚀 Start Script (`start.sh`)
-- **What it is:** A helper shell script at the root directory of the project.
-- **Role:** It automatically sets the correct ports/environment variables and launches both the frontend and backend servers concurrently in a single terminal. It also contains process traps to ensure both servers shut down cleanly when you stop the command (e.g., using Ctrl + C).
+## 🚀 Start Script (`npm start`)
+- **What it is:** The root-level execution command defined in the project's root `package.json`.
+- **Role:** It launches both the frontend and backend development servers concurrently in a single terminal. It handles console outputs side-by-side with color-coded prefixes and ensures clean termination of all child processes when stopping the server (e.g., using Ctrl + C).
 
 ## ℹ️ Information Cell Formatting
 The Information Cell is used for rich text descriptions, documentation, and metadata in your notebook. It supports basic Markdown styling which is converted to live HTML inside the editor and preview:
