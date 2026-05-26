@@ -59,4 +59,4 @@ Run the backend locally:
 npm install
 npm run dev
 ```
-The server runs on `http://localhost:3000`.
+The server runs on `http://localhost:3003`.
