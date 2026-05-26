@@ -23,7 +23,9 @@ const formatDbError = (err: any): string => {
   return msg;
 };
 
-app.use('*', cors());
+app.use('*', cors({
+  origin: 'http://localhost:5123'
+}));
 
 // --- Project Storage Endpoints ---
 
