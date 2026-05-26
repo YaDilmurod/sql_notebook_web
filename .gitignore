@@ -42,3 +42,9 @@ reports/
 .env
 .env.*
 !.env.example
+
+# Markdown files exclusion (except README.md)
+*.md
+**/*.md
+!README.md
+!**/README.md
