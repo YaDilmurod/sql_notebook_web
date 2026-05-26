@@ -101,24 +101,18 @@ const SchemaView: React.FC<SchemaViewProps> = ({
   const [openTables, setOpenTables] = useState<Record<string, boolean>>({});
 
   const toggleSchema = (schemaName: string) => {
-    setOpenSchemas(prev => {
-      const current = prev[schemaName] !== false;
-      return {
-        ...prev,
-        [schemaName]: !current
-      };
-    });
+    setOpenSchemas(prev => ({
+      ...prev,
+      [schemaName]: !prev[schemaName]
+    }));
   };
 
   const toggleType = (schemaName: string, typeTitle: string) => {
     const key = `${schemaName}:${typeTitle}`;
-    setOpenTypes(prev => {
-      const current = prev[key] !== false;
-      return {
-        ...prev,
-        [key]: !current
-      };
-    });
+    setOpenTypes(prev => ({
+      ...prev,
+      [key]: !prev[key]
+    }));
   };
 
   const toggleTable = (schemaName: string, tableName: string) => {
@@ -169,14 +163,14 @@ const SchemaView: React.FC<SchemaViewProps> = ({
       const totalSize = sumSize(allTables);
       const sizeStr = formatBytes(totalSize);
       
-      const isSchemaOpen = openSchemas[schemaName] !== false;
+      const isSchemaOpen = !!openSchemas[schemaName];
 
       const renderTypeSection = (typeTitle: string, icon: React.ReactNode, tbls: SchemaTable[]) => {
         if (tbls.length === 0) return null;
         
         const szStr = formatBytes(sumSize(tbls));
         const typeKey = `${schemaName}:${typeTitle}`;
-        const isTypeOpen = openTypes[typeKey] !== false;
+        const isTypeOpen = !!openTypes[typeKey];
 
         return (
           <div className="sch-type-section" data-type-title={typeTitle}>
