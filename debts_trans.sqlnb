@@ -23,7 +23,7 @@
     },
     {
       "type": "sql",
-      "content": "with cte as (\n    SELECT \n        patient_id, \n        invoice_numb as invoice_id, \n        max(invoice_date)::date as invoice_date,\n        MAX(invoice_sum)::numeric AS invoice_amount\nFROM akfa_medline.payments\nWHERE invoice_numb IS NOT NULL AND patient_id IS NOT NULL\nGROUP BY 1, 2\n),\ncte1 as (\nselect *, row_number() over(partition by patient_id, invoice_id) \nfrom cte\n)\nselect * \nfrom cte1",
+      "content": "with cte as (\n    SELECT \n        patient_id, \n        invoice_numb as invoice_id, \n        invoice_date::date as invoice_date,\n        invoice_sum::numeric AS invoice_amount,\n        row_number() over(partition by patient_id, invoice_numb order by invoice_date desc) as row_number\n    FROM akfa_medline.payments\n    WHERE invoice_numb IS NOT NULL AND patient_id IS NOT NULL\n)\nselect \n    patient_id,\n    invoice_id,\n    invoice_date,\n    invoice_amount,\n    row_number\nfrom cte\nwhere row_number = 1",
       "name": "invoices"
     },
     {
