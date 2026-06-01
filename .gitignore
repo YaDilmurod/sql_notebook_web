@@ -43,8 +43,9 @@ reports/
 .env.*
 !.env.example
 
-# Markdown files exclusion (except README.md)
+# Markdown files exclusion (except README.md and SKILLS guides)
 *.md
 **/*.md
 !README.md
 !**/README.md
+!SKILLS/**/*.md

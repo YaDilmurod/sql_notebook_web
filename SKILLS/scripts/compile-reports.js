@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const projectRoot = path.resolve(__dirname, '..');
+const projectRoot = path.resolve(__dirname, '../..');
 const reportsDir = path.join(projectRoot, 'reports');
 const reportFile = path.join(reportsDir, 'code_quality_report.md');
 

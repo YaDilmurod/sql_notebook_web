@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-const projectRoot = path.resolve(__dirname, '..');
+const projectRoot = path.resolve(__dirname, '../..');
 const frontendDistDir = path.join(projectRoot, 'frontend', 'dist', 'assets');
 const reportsDir = path.join(projectRoot, 'reports');
 

@@ -2,7 +2,7 @@ const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const projectRoot = path.resolve(__dirname, '..');
+const projectRoot = path.resolve(__dirname, '../..');
 const frontendDir = path.join(projectRoot, 'frontend');
 const backendDir = path.join(projectRoot, 'backend');
 const reportsDir = path.join(projectRoot, 'reports');
