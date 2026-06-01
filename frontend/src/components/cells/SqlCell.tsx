@@ -275,11 +275,8 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
   };
 
   const insertSuggestion = React.useCallback((suggestion: Suggestion) => {
-    if (!textareaRef.current) return;
-    const currentCell = cellRef.current;
-    const text = currentCell.content || '';
-    const before = text.substring(0, currentWordInfo.start);
-    const after = text.substring(currentWordInfo.end);
+    const textarea = textareaRef.current;
+    if (!textarea) return;
     
     // Insert text
     let insertText = suggestion.label;
@@ -289,22 +286,26 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
        insertText += '()';
     }
 
-    const newContent = before + insertText + after;
-    updateCell(currentCell.id, c => ({ ...c, content: newContent }));
+    const start = currentWordInfo.start;
+    const end = currentWordInfo.end;
+    
+    textarea.focus();
+    // Select the word range to be replaced
+    textarea.setSelectionRange(start, end);
+    
+    // Execute insertText command. This inserts the text and natively registers 
+    // it in the browser's undo/redo history stack (enabling Cmd+Z).
+    document.execCommand('insertText', false, insertText);
+    
     closeAutocomplete();
 
-    // Fix cursor position after React re-render
-    const newPos = currentWordInfo.start + insertText.length;
+    // Fix cursor position
+    const newPos = start + insertText.length;
     // if function, put cursor inside parens
     const finalPos = insertText.endsWith('()') ? newPos - 1 : newPos;
 
-    requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(finalPos, finalPos);
-      }
-    });
-  }, [updateCell, currentWordInfo]);
+    textarea.setSelectionRange(finalPos, finalPos);
+  }, [currentWordInfo]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (showAutocomplete && suggestions.length > 0) {
