@@ -221,7 +221,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             getSqlFunctions().forEach(f => {
               list.push({ label: f.name, kind: 'keyword' });
             });
-            const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'IN', 'IS NULL', 'IS NOT NULL', 'WITH', 'UNION', 'ALL'];
+            const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'IN', 'IS NULL', 'IS NOT NULL', 'NULL', 'DISTINCT', 'DISTINCT ON', 'WITH', 'UNION', 'ALL'];
             keywords.forEach(k => list.push({ label: k, kind: 'keyword' }));
             
             // Deduplicate
@@ -287,8 +287,10 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     // Insert text
     let insertText = suggestion.label;
     
-    // For functions, add parens if not present
-    if (suggestion.kind === 'keyword' && getSqlFunctions().some(f => f.name === suggestion.label)) {
+    // For functions, add parens if not present (only if the function definition starts with 'name(')
+    const funcDef = getSqlFunctions().find(f => f.name === suggestion.label);
+    const needsParens = funcDef && funcDef.insertText.startsWith(funcDef.name + '(');
+    if (suggestion.kind === 'keyword' && needsParens) {
        insertText += '()';
     }
 
@@ -482,6 +484,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
   const handleProfileColumn = React.useCallback(async (filterExpr?: string) => {
     const currentCell = cellRef.current;
     const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, filterExpr, true);
+    if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
     return res.rows[0];
   }, []);

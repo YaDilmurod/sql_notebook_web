@@ -155,6 +155,10 @@ export const SQL_FUNCTIONS: SqlFunctionDef[] = [
     { name: 'ILIKE', category: 'String Functions', insertText: "ILIKE '${1:%pattern%}'", syntax: "string ILIKE pattern", doc: 'Matches string against a case-insensitive wildcard pattern. % matches any sequence of characters, _ matches a single character. (PostgreSQL-specific).', example: "SELECT 'Thomas' ILIKE 'tho%';", exampleResult: "true" },
     { name: 'STRING_TO_ARRAY', category: 'String Functions', insertText: "STRING_TO_ARRAY(${1:string}, ${2:delimiter})", syntax: "STRING_TO_ARRAY(string, delimiter [, null_string])", doc: 'Splits a string into a text array of elements using a delimiter.', example: "SELECT STRING_TO_ARRAY('a,b,c', ',');", exampleResult: "ARRAY['a', 'b', 'c']" },
     { name: 'ARRAY_TO_STRING', category: 'String Functions', insertText: "ARRAY_TO_STRING(${1:array}, ${2:delimiter})", syntax: "ARRAY_TO_STRING(array, delimiter [, null_string])", doc: 'Concatenates array elements into a string using a delimiter.', example: "SELECT ARRAY_TO_STRING(ARRAY['a', 'b', 'c'], ',');", exampleResult: "'a,b,c'" },
+
+    // ── Keywords & Clauses ──
+    { name: 'DISTINCT', category: 'Keywords & Clauses', insertText: 'DISTINCT ${1:column}', syntax: 'SELECT DISTINCT column1, column2 FROM table_name;', doc: 'Removes duplicate rows from the result set, keeping only unique rows.', example: 'SELECT DISTINCT department FROM employees;', exampleResult: "Engineering\nSales\nMarketing" },
+    { name: 'DISTINCT ON', category: 'Keywords & Clauses', insertText: 'DISTINCT ON (${1:expression}) ${2:column}', syntax: 'SELECT DISTINCT ON (expression1, ...) column1, ... FROM table_name ORDER BY expression1, ...;', doc: 'Keeps only the first row of each set of rows where the given expressions evaluate to equal. Usually combined with ORDER BY to determine which row is kept.', example: 'SELECT DISTINCT ON (location) location, name, salary FROM employees ORDER BY location, salary DESC;', exampleResult: "location | name  | salary\n---------+-------+-------\nNY       | Alice | 120000\nSF       | Bob   | 150000" }
 ];
 
 export function getSqlFunctions(): SqlFunctionDef[] {

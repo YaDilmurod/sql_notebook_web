@@ -110,6 +110,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
       filterExpr, 
       true
     );
+    if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
     return res.rows[0];
   }, [fkQuery, sortColumn, sortDirection, filterExpr]);

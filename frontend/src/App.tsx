@@ -390,6 +390,7 @@ function App() {
     if (!previewTable) throw new Error('No preview table active');
     const safeTable = getSafeQualifiedName(previewTable.name);
     const res = await apiClient.execute(`SELECT * FROM ${safeTable} LIMIT 100;`, 'preview', undefined, undefined, filterExpr, true);
+    if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
     return res.rows[0];
   }, [previewTable]);

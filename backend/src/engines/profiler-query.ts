@@ -9,7 +9,7 @@ export interface ProfileQueryStrategy {
 export const NumericProfileStrategy: ProfileQueryStrategy = {
     type: 'numeric',
     getSelects: (col, qCol) => {
-        const numExpr = `CASE WHEN ${qCol}::text ~ '^[-+]?[0-9]*\\.?([0-9]+)?([eE][-+]?[0-9]+)?$' AND ${qCol}::text != '' AND ${qCol}::text != '.' THEN ${qCol}::numeric ELSE NULL END`;
+        const numExpr = `CASE WHEN ${qCol}::text ~ '^[-+]?[0-9]*[.]?([0-9]+)?([eE][-+]?[0-9]+)?$' AND ${qCol}::text != '' AND ${qCol}::text != '.' THEN ${qCol}::numeric ELSE NULL END`;
         
         const histogramSubquery = `(
             SELECT json_agg(json_build_object('bin', bin, 'min_val', min_val, 'max_val', max_val, 'count', count))
