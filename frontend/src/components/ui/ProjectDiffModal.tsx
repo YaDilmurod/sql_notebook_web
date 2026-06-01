@@ -27,6 +27,163 @@ interface CellDiff {
   diskName?: string;
 }
 
+interface DiffLine {
+  type: 'added' | 'removed' | 'unchanged';
+  content: string;
+}
+
+function diffLines(oldStr: string, newStr: string): DiffLine[] {
+  const oldLines = oldStr.split(/\r?\n/);
+  const newLines = newStr.split(/\r?\n/);
+  const m = oldLines.length;
+  const n = newLines.length;
+  
+  const dp: number[][] = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+  
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (oldLines[i - 1] === newLines[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+  
+  let i = m;
+  let j = n;
+  const result: DiffLine[] = [];
+  
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+      result.unshift({ type: 'unchanged', content: oldLines[i - 1] });
+      i--;
+      j--;
+    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+      result.unshift({ type: 'added', content: newLines[j - 1] });
+      j--;
+    } else {
+      result.unshift({ type: 'removed', content: oldLines[i - 1] });
+      i--;
+    }
+  }
+  
+  return result;
+}
+
+function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string; diskContent: string }) {
+  const diff = diffLines(localContent, diskContent);
+  
+  let localLineNum = 1;
+  let diskLineNum = 1;
+
+  return (
+    <div className="sqlnb-unified-diff" style={{
+      fontFamily: 'var(--font-mono)',
+      fontSize: '12px',
+      border: '1px solid var(--border-color)',
+      borderRadius: '4px',
+      overflow: 'hidden',
+      background: 'var(--bg-surface-inset)',
+      color: 'var(--text-main)',
+      width: '100%',
+      boxSizing: 'border-box'
+    }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <tbody>
+          {diff.map((line, idx) => {
+            const bgColor = line.type === 'added' 
+              ? 'rgba(16, 185, 129, 0.12)' 
+              : line.type === 'removed' 
+                ? 'rgba(239, 68, 68, 0.12)' 
+                : 'transparent';
+            const numColor = 'var(--text-muted)';
+            const sign = line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' ';
+            const textColor = line.type === 'added' 
+              ? '#34d399' 
+              : line.type === 'removed' 
+                ? '#f87171' 
+                : 'var(--text-main)';
+                
+            let displayLocalNum = '';
+            let displayDiskNum = '';
+
+            if (line.type === 'added') {
+              displayDiskNum = String(diskLineNum++);
+            } else if (line.type === 'removed') {
+              displayLocalNum = String(localLineNum++);
+            } else {
+              displayLocalNum = String(localLineNum++);
+              displayDiskNum = String(diskLineNum++);
+            }
+
+            return (
+              <tr key={idx} style={{ backgroundColor: bgColor }} className={`diff-line-${line.type}`}>
+                <td style={{
+                  width: '45px',
+                  userSelect: 'none',
+                  textAlign: 'right',
+                  paddingRight: '12px',
+                  color: numColor,
+                  borderRight: '1px solid var(--border-color)',
+                  opacity: 0.45,
+                  fontSize: '11px',
+                  verticalAlign: 'top',
+                  paddingTop: '3px',
+                  paddingBottom: '3px',
+                  background: 'rgba(0,0,0,0.03)'
+                }}>
+                  {displayLocalNum}
+                </td>
+                <td style={{
+                  width: '45px',
+                  userSelect: 'none',
+                  textAlign: 'right',
+                  paddingRight: '12px',
+                  color: numColor,
+                  borderRight: '1px solid var(--border-color)',
+                  opacity: 0.45,
+                  fontSize: '11px',
+                  verticalAlign: 'top',
+                  paddingTop: '3px',
+                  paddingBottom: '3px',
+                  background: 'rgba(0,0,0,0.03)'
+                }}>
+                  {displayDiskNum}
+                </td>
+                <td style={{
+                  width: '24px',
+                  userSelect: 'none',
+                  textAlign: 'center',
+                  color: textColor,
+                  fontWeight: 600,
+                  verticalAlign: 'top',
+                  paddingTop: '3px',
+                  paddingBottom: '3px',
+                  fontSize: '13px'
+                }}>
+                  {sign}
+                </td>
+                <td style={{
+                  paddingLeft: '10px',
+                  color: textColor,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                  verticalAlign: 'top',
+                  paddingTop: '3px',
+                  paddingBottom: '3px'
+                }}>
+                  {line.content || ' '}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function ProjectDiffModal({
   isOpen,
   onClose,
@@ -365,129 +522,18 @@ export default function ProjectDiffModal({
 
                 {/* Diff Item Body */}
                 {isExpanded && (
-                  <div style={{ padding: '12px', background: 'var(--bg-surface)' }}>
-                    
-                    {/* Added Cell Content */}
-                    {diff.type === 'added' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Content on Disk</span>
-                        <pre style={{
-                          margin: 0,
-                          padding: '10px',
-                          background: 'rgba(16, 185, 129, 0.05)',
-                          border: '1px solid rgba(16, 185, 129, 0.15)',
-                          borderRadius: '4px',
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '12px',
-                          color: '#a7f3d0',
-                          overflowX: 'auto',
-                          whiteSpace: 'pre-wrap'
-                        }}>
-                          {diff.diskContent || <em style={{ color: 'var(--text-muted)' }}>[Empty Cell]</em>}
-                        </pre>
+                  <div style={{ padding: '12px', background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <UnifiedDiffViewer 
+                      localContent={diff.type === 'added' ? '' : (diff.localContent || '')} 
+                      diskContent={diff.type === 'deleted' ? '' : (diff.diskContent || '')} 
+                    />
+                    {diff.type === 'modified' && diff.localName !== diff.diskName && (
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                        Cell Name: <span style={{ textDecoration: 'line-through', color: '#f87171' }}>"{diff.localName || ''}"</span>
+                        <ArrowRight size={12} style={{ display: 'inline', margin: '0 6px', verticalAlign: 'middle' }} />
+                        <span style={{ color: '#34d399', fontWeight: 600 }}>"{diff.diskName || ''}"</span>
                       </div>
                     )}
-
-                    {/* Deleted Cell Content */}
-                    {diff.type === 'deleted' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Content in Workspace (Will be removed)</span>
-                        <pre style={{
-                          margin: 0,
-                          padding: '10px',
-                          background: 'rgba(239, 68, 68, 0.05)',
-                          border: '1px solid rgba(239, 68, 68, 0.15)',
-                          borderRadius: '4px',
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '12px',
-                          color: '#fca5a5',
-                          overflowX: 'auto',
-                          whiteSpace: 'pre-wrap',
-                          textDecoration: 'line-through'
-                        }}>
-                          {diff.localContent || <em style={{ color: 'var(--text-muted)' }}>[Empty Cell]</em>}
-                        </pre>
-                      </div>
-                    )}
-
-                    {/* Modified Cell Side-by-Side Content */}
-                    {diff.type === 'modified' && (
-                      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                        
-                        {/* Local (Current) Column */}
-                        <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <span style={{ fontSize: '11px', color: '#f87171', fontWeight: 600 }}>Local (Current Screen)</span>
-                          <pre style={{
-                            margin: 0,
-                            padding: '10px',
-                            background: 'rgba(239, 68, 68, 0.04)',
-                            border: '1px solid rgba(239, 68, 68, 0.15)',
-                            borderRadius: '4px',
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '12px',
-                            color: '#fca5a5',
-                            overflowX: 'auto',
-                            whiteSpace: 'pre-wrap',
-                            minHeight: '80px'
-                          }}>
-                            {diff.localContent || <em style={{ color: 'var(--text-muted)' }}>[Empty Cell]</em>}
-                          </pre>
-                          {diff.localName !== diff.diskName && (
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                              Cell Name: <span style={{ textDecoration: 'line-through', color: '#f87171' }}>"{diff.localName || ''}"</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Disk (Incoming) Column */}
-                        <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <span style={{ fontSize: '11px', color: '#34d399', fontWeight: 600 }}>Disk (Incoming File)</span>
-                          <pre style={{
-                            margin: 0,
-                            padding: '10px',
-                            background: 'rgba(16, 185, 129, 0.04)',
-                            border: '1px solid rgba(16, 185, 129, 0.15)',
-                            borderRadius: '4px',
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '12px',
-                            color: '#a7f3d0',
-                            overflowX: 'auto',
-                            whiteSpace: 'pre-wrap',
-                            minHeight: '80px'
-                          }}>
-                            {diff.diskContent || <em style={{ color: 'var(--text-muted)' }}>[Empty Cell]</em>}
-                          </pre>
-                          {diff.localName !== diff.diskName && (
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                              Cell Name: <span style={{ color: '#34d399', fontWeight: 600 }}>"{diff.diskName || ''}"</span>
-                            </span>
-                          )}
-                        </div>
-
-                      </div>
-                    )}
-
-                    {/* Unchanged Cell Content */}
-                    {diff.type === 'unchanged' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Identical Content</span>
-                        <pre style={{
-                          margin: 0,
-                          padding: '10px',
-                          background: 'var(--bg-surface-inset)',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '4px',
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '12px',
-                          color: 'var(--text-subtle)',
-                          overflowX: 'auto',
-                          whiteSpace: 'pre-wrap'
-                        }}>
-                          {diff.diskContent || <em style={{ color: 'var(--text-muted)' }}>[Empty Cell]</em>}
-                        </pre>
-                      </div>
-                    )}
-
                   </div>
                 )}
               </div>
