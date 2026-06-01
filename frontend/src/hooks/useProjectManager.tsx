@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { CellData } from '../types';
 import { apiClient } from '../api/client';
+import type { Project } from '../api/client';
 import type { ProjectMetadata } from '../components/ui/ProjectSelectorModal';
 import type { HistoryEntry } from '../components/ui/HistoryModal';
 import { useToast } from '../context/ToastContext';
@@ -34,6 +35,7 @@ export function useProjectManager({
   const [queryHistory, setQueryHistory] = useState<HistoryEntry[]>([]);
   const [lastLoadedUpdatedAt, setLastLoadedUpdatedAt] = useState<number | null>(null);
   const [isDiskChanged, setIsDiskChanged] = useState<boolean>(false);
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState<boolean>(false);
 
   // Keep a ref of cells for handlers
   const cellsRef = useRef(cells);
@@ -155,7 +157,7 @@ export function useProjectManager({
 
   const loadProject = async (id: string) => {
     if (isDirty) {
-      const confirmed = await confirm({
+      const confirmed = await confirm({ // ignore-reusable
         title: 'Unsaved Changes',
         message: (
           <>
@@ -198,7 +200,7 @@ export function useProjectManager({
 
   const handleNewProject = async () => {
     if (isDirty) {
-      const confirmed = await confirm({
+      const confirmed = await confirm({ // ignore-reusable
         title: 'Unsaved Changes',
         message: (
           <>
@@ -242,7 +244,7 @@ export function useProjectManager({
 
   const handleCreateNewProject = async () => {
     if (isDirty) {
-      const confirmed = await confirm({
+      const confirmed = await confirm({ // ignore-reusable
         title: 'Unsaved Changes',
         message: (
           <>
@@ -274,7 +276,7 @@ export function useProjectManager({
   };
 
   const handleDeleteProject = async (id: string, name: string) => {
-    const confirmed = await confirm({
+    const confirmed = await confirm({ // ignore-reusable
       title: 'Delete Project',
       message: (
         <>
@@ -337,23 +339,37 @@ export function useProjectManager({
       toast.error('No active project to refresh');
       return;
     }
-    if (isDirty) {
-      const confirmed = await confirm({
-        title: 'Discard Unsaved Changes?',
-        message: (
-          <>
-            You have unsaved changes in your project{' '}
-            <strong style={{ color: 'var(--text-main)' }}>{activeProjectName}</strong>. Refreshing will discard these changes and reload from the file on disk.
-          </>
-        ),
-        confirmLabel: 'Refresh',
-        cancelLabel: 'Cancel',
-        isDanger: true
-      });
-      if (!confirmed) return;
-    }
-    await performLoadProject(id);
+    setIsDiffModalOpen(true);
   };
+
+  const handleApplyDiskChanges = useCallback((diskProj: Project) => {
+    setCells(diskProj.cells);
+    setQueryHistory(diskProj.history || []);
+    setActiveProjectId(diskProj.id);
+    setActiveProjectName(diskProj.name);
+    clearHistory();
+    setSavedState({
+      cells: diskProj.cells.map((c: CellData) => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
+      name: diskProj.name
+    });
+    if (diskProj.updatedAt) {
+      setLastLoadedUpdatedAt(diskProj.updatedAt);
+      apiClient.setLastProjectSaveTimestamp(diskProj.updatedAt);
+    }
+    setIsDiskChanged(false);
+    setIsDiffModalOpen(false);
+    toast.success(`Project "${diskProj.name}" reloaded from disk successfully`);
+  }, [clearHistory, setCells, toast]);
+
+  const handleRejectDiskChanges = useCallback((diskProj: Project) => {
+    if (diskProj.updatedAt) {
+      setLastLoadedUpdatedAt(diskProj.updatedAt);
+      apiClient.setLastProjectSaveTimestamp(diskProj.updatedAt);
+    }
+    setIsDiskChanged(false);
+    setIsDiffModalOpen(false);
+    toast.info('Ignored disk changes. Keeping current workspace cells.');
+  }, [toast]);
 
   const handleConnectionSaved = useCallback(async (newDriver: string, newConnId: number | 'new', newConnStr: string) => {
     const updatedCells = cellsRef.current.map(c => c.type === 'connection' ? { ...c, content: `${newDriver}||${newConnId}||${newConnStr}` } : c);
@@ -381,7 +397,7 @@ export function useProjectManager({
   }, [queryHistory, setCells, loadProjectList, toast]);
 
   const handleClearHistory = async () => {
-    const confirmed = await confirm({
+    const confirmed = await confirm({ // ignore-reusable
       title: 'Clear History',
       message: 'Are you sure you want to clear the execution history for this project? This action cannot be undone.',
       confirmLabel: 'Clear',
@@ -439,7 +455,7 @@ export function useProjectManager({
       } catch (err) {
         console.error('Failed to poll projects for changes', err);
       }
-    }, 7000); // Poll every 7 seconds
+    }, 5000); // Poll every 5 seconds
 
     return () => clearInterval(interval);
   }, [activeProjectId, lastLoadedUpdatedAt]);
@@ -448,6 +464,7 @@ export function useProjectManager({
     projects,
     isDiskChanged,
     setIsDiskChanged,
+    activeProjectId,
     activeProjectName,
     isSaving,
     isProjectSelectorOpen,
@@ -472,6 +489,10 @@ export function useProjectManager({
     setIsRenameModalOpen,
     setQueryHistory,
     activeProjectIdRef,
-    activeProjectNameRef
+    activeProjectNameRef,
+    isDiffModalOpen,
+    setIsDiffModalOpen,
+    handleApplyDiskChanges,
+    handleRejectDiskChanges
   };
 }

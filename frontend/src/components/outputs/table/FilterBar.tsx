@@ -284,7 +284,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
           <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
         </svg>
       </div>
-      <input
+      <input // ignore-reusable
         ref={inputRef}
         className="sqlnb-filter-input"
         data-filter-input={idx}

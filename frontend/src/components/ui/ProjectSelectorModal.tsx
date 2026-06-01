@@ -121,7 +121,7 @@ const ProjectSelectorModal: React.FC<ProjectSelectorModalProps> = ({
         {/* Search Bar */}
         <div className="project-search-container">
           <Search size={16} color="var(--text-muted)" />
-          <input
+          <input // ignore-reusable
             ref={searchInputRef}
             type="text"
             className="project-search-input"

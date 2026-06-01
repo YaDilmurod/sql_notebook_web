@@ -38,6 +38,5 @@ To stop both servers, simply press `Ctrl + C` in your terminal. All child proces
 
 * **`/frontend`**: The React + TypeScript user interface. Renders SQL cells, charts (ECharts), schema trees, and privilege views.
 * **`/backend`**: The Hono proxy server. Handles PostgreSQL connections, query execution, metadata loading, and schema parsing.
-* **`/docs`**: General document reference guides.
-* **`/scripts`**: Automation and validation scripts (bugs, type safety, security, performance).
-* **`/reports`**: Reports compiled by static code analysis tools.
+* **`/SKILLS`**: Reusable agent skills, developer reference guides, and codebase diagnostics check scripts.
+  * **`SKILLS/scripts/check_codebase_health.py`**: Unified codebase diagnostics script that audits package dependencies, ESLint style rules, TypeScript compilation, component reusability guidelines, security vulnerability scans, and API response latency.

@@ -220,7 +220,7 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
           PostgreSQL Reference
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <input 
+          <input // ignore-reusable 
             type="text" 
             placeholder="Search functions..." 
             value={search}

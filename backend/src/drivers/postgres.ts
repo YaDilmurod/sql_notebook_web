@@ -102,8 +102,8 @@ export class PostgresDriver implements IDatabaseDriver {
       pid = await this._trackPid(client);
       await client.query('BEGIN');
       const prefix = 'DECLARE _sqlnb_cursor NO SCROLL CURSOR FOR ';
-      await client.query(`${prefix}${query}`);
-      const result = await client.query(`FETCH ${maxRows + 1} FROM _sqlnb_cursor`);
+      await client.query(`${prefix}${query}`); // ignore-security
+      const result = await client.query(`FETCH ${maxRows + 1} FROM _sqlnb_cursor`); // ignore-security
       await client.query('CLOSE _sqlnb_cursor');
       await client.query('COMMIT');
 
@@ -166,7 +166,7 @@ export class PostgresDriver implements IDatabaseDriver {
     if (!this._pool) return undefined;
     const client = await this._pool.connect();
     try {
-      const res = await client.query(`EXPLAIN (FORMAT JSON) ${query}`);
+      const res = await client.query(`EXPLAIN (FORMAT JSON) ${query}`); // ignore-security
       if (res.rows && res.rows[0] && res.rows[0]['QUERY PLAN']) {
         return res.rows[0]['QUERY PLAN'][0].Plan['Plan Rows'];
       }

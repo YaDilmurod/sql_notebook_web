@@ -48,7 +48,7 @@ export class ProjectStore {
         projects.push({
           id: data.id || file.replace('.json', ''),
           name: data.name || 'Untitled Project',
-          updatedAt: data.updatedAt || fs.statSync(fullPath).mtimeMs,
+          updatedAt: fs.statSync(fullPath).mtimeMs,
         });
       } catch (err) {
         console.error(`Error reading project file ${file}:`, err);
@@ -64,7 +64,9 @@ export class ProjectStore {
 
     try {
       const content = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(content) as ProjectData;
+      const data = JSON.parse(content) as ProjectData;
+      data.updatedAt = fs.statSync(filePath).mtimeMs;
+      return data;
     } catch (err) {
       console.error(`Error reading project ${id}:`, err);
       return null;
@@ -92,6 +94,8 @@ export class ProjectStore {
     };
 
     fs.writeFileSync(filePath, JSON.stringify(projectData, null, 2), 'utf-8');
+    
+    projectData.updatedAt = fs.statSync(filePath).mtimeMs;
     return projectData;
   }
 

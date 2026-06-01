@@ -23,6 +23,7 @@ import SchemaView from './components/outputs/SchemaView';
 import ConnectionPanel from './components/ConnectionPanel';
 import ErdModal from './components/outputs/ErdModal';
 import FkPreviewModal from './components/outputs/FkPreviewModal';
+import ProjectDiffModal from './components/ui/ProjectDiffModal';
 
 const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || navigator.platform || '');
 
@@ -71,6 +72,7 @@ function App() {
   // Project Management custom hook
   const {
     projects,
+    activeProjectId,
     activeProjectName,
     isSaving,
     isProjectSelectorOpen,
@@ -94,7 +96,11 @@ function App() {
     setIsRenameModalOpen,
     setQueryHistory,
     activeProjectIdRef,
-    activeProjectNameRef
+    activeProjectNameRef,
+    isDiffModalOpen,
+    setIsDiffModalOpen,
+    handleApplyDiskChanges,
+    handleRejectDiskChanges
   } = useProjectManager({
     cells,
     setCells,
@@ -581,12 +587,7 @@ function App() {
             </div>
             {isConnected && (
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none', fontWeight: 500 }}>
-                <input 
-                  type="checkbox" 
-                  checked={showDetails} 
-                  onChange={(e) => setShowDetails(e.target.checked)}
-                  style={{ cursor: 'pointer', accentColor: 'var(--primary)' }}
-                />
+                <input type="checkbox" checked={showDetails} onChange={(e) => setShowDetails(e.target.checked)} style={{ cursor: 'pointer', accentColor: 'var(--primary)' }} />
                 <span>Show sizes & counts</span>
               </label>
             )}
@@ -699,6 +700,16 @@ function App() {
         onSelectProject={loadProject}
         onCreateNewProject={handleCreateNewProject}
         onDeleteProject={handleDeleteProject}
+      />
+
+      <ProjectDiffModal
+        isOpen={isDiffModalOpen}
+        onClose={() => setIsDiffModalOpen(false)}
+        projectId={activeProjectId}
+        localCells={cells}
+        localName={activeProjectName}
+        onApply={handleApplyDiskChanges}
+        onReject={handleRejectDiskChanges}
       />
 
       {isRenameModalOpen && (

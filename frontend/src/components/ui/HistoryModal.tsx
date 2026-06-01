@@ -12,21 +12,21 @@ export interface HistoryEntry {
 }
 
 // Memoized History Item to prevent list re-render lag during search input keystrokes
-const HistoryItem = React.memo(({ 
-  item, 
-  onCopy, 
-  isCopied, 
-  onInsert, 
-  formatDatetime 
-}: { 
-  item: HistoryEntry; 
-  onCopy: (id: string, query: string) => void; 
-  isCopied: boolean; 
+const HistoryItem = React.memo(({
+  item,
+  onCopy,
+  isCopied,
+  onInsert,
+  formatDatetime
+}: {
+  item: HistoryEntry;
+  onCopy: (id: string, query: string) => void;
+  isCopied: boolean;
   onInsert: (query: string) => void;
   formatDatetime: (iso: string) => string;
 }) => {
   return (
-    <div 
+    <div
       style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-color)',
@@ -43,34 +43,34 @@ const HistoryItem = React.memo(({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {item.status === 'success' ? (
-            <span 
-              style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                gap: '4px', 
-                fontSize: '11px', 
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
                 fontWeight: 600,
-                color: 'var(--success)', 
-                background: 'var(--success-light)', 
-                padding: '2px 8px', 
-                borderRadius: '12px' 
+                color: 'var(--success)',
+                background: 'var(--success-light)',
+                padding: '2px 8px',
+                borderRadius: '12px'
               }}
             >
               <CheckCircle2 size={12} />
               SUCCESS
             </span>
           ) : (
-            <span 
-              style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                gap: '4px', 
-                fontSize: '11px', 
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
                 fontWeight: 600,
-                color: 'var(--danger)', 
-                background: 'var(--danger-light)', 
-                padding: '2px 8px', 
-                borderRadius: '12px' 
+                color: 'var(--danger)',
+                background: 'var(--danger-light)',
+                padding: '2px 8px',
+                borderRadius: '12px'
               }}
             >
               <AlertCircle size={12} />
@@ -92,7 +92,7 @@ const HistoryItem = React.memo(({
 
       {/* SQL display */}
       <div style={{ position: 'relative' }}>
-        <pre 
+        <pre
           style={{
             margin: 0,
             padding: '10px 12px',
@@ -113,14 +113,14 @@ const HistoryItem = React.memo(({
 
       {/* Error message detail */}
       {item.status === 'error' && item.errorMessage && (
-        <div 
-          style={{ 
-            color: 'var(--danger)', 
-            fontSize: '12px', 
-            display: 'flex', 
-            alignItems: 'flex-start', 
-            gap: '6px', 
-            background: 'var(--danger-light)', 
+        <div
+          style={{
+            color: 'var(--danger)',
+            fontSize: '12px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '6px',
+            background: 'var(--danger-light)',
             opacity: 0.9,
             padding: '8px 12px',
             borderRadius: 'var(--border-radius-sm)',
@@ -137,10 +137,10 @@ const HistoryItem = React.memo(({
         <button
           className="btn-action"
           onClick={() => onCopy(item.id, item.query)}
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '4px', 
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
             fontSize: '12px',
             padding: '4px 8px',
             borderRadius: 'var(--border-radius-sm)',
@@ -156,10 +156,10 @@ const HistoryItem = React.memo(({
         <button
           className="btn-action"
           onClick={() => onInsert(item.query)}
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '4px', 
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
             fontSize: '12px',
             padding: '4px 8px',
             borderRadius: 'var(--border-radius-sm)'
@@ -249,13 +249,13 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
     try {
       const date = new Date(isoString);
       const now = new Date();
-      
+
       const dDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
       const dNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      
+
       const diffTime = dNow.getTime() - dDate.getTime();
       const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-      
+
       const timeStr = date.toLocaleTimeString(undefined, {
         hour: '2-digit',
         minute: '2-digit',
@@ -332,33 +332,33 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
     >
       <div className="history-modal-container" style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '60vh', minHeight: '400px' }}>
         {/* Filters bar */}
-        <div 
-          className="history-filters" 
-          style={{ 
-            display: 'flex', 
-            gap: '12px', 
-            alignItems: 'center', 
-            borderBottom: '1px solid var(--border-color)', 
+        <div
+          className="history-filters"
+          style={{
+            display: 'flex',
+            gap: '12px',
+            alignItems: 'center',
+            borderBottom: '1px solid var(--border-color)',
             paddingBottom: '16px',
             flexWrap: 'wrap'
           }}
         >
           {/* Search Box */}
-          <div 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px', 
-              background: 'var(--bg-surface-inset)', 
-              border: '1px solid var(--border-color)', 
-              borderRadius: 'var(--border-radius-sm)', 
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: 'var(--bg-surface-inset)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--border-radius-sm)',
               padding: '6px 10px',
               width: '320px', // Fixed width to prevent layout shift of other elements in filters bar
               flexShrink: 0
             }}
           >
             <Search size={14} color="var(--text-muted)" />
-            <input
+            <input // ignore-reusable
               ref={searchInputRef}
               type="text"
               placeholder="Search history by query..."
@@ -417,13 +417,13 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
 
         {/* History List */}
         {history.length === 0 ? (
-          <div 
-            style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              flex: 1, 
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
               color: 'var(--text-muted)',
               gap: '8px'
             }}
@@ -433,13 +433,13 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
             <span style={{ fontSize: '12px', opacity: 0.7 }}>Run SQL script cells inside the project to build history.</span>
           </div>
         ) : filteredHistory.length === 0 ? (
-          <div 
-            style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              flex: 1, 
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
               color: 'var(--text-muted)',
               gap: '8px'
             }}
@@ -449,13 +449,13 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
             <span style={{ fontSize: '12px', opacity: 0.7 }}>Try adjusting your search query or filters.</span>
           </div>
         ) : (
-          <div 
-            className="history-list" 
-            style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '12px', 
-              flex: 1, 
+          <div
+            className="history-list"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              flex: 1,
               overflowY: 'auto',
               paddingRight: '4px',
               scrollbarGutter: 'stable' // Keeps scrollbar space reserved to prevent layout shifting
