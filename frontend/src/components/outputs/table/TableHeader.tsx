@@ -68,6 +68,11 @@ const TableHeader: React.FC<TableHeaderProps> = ({
   return (
     <th
       data-col={colName}
+      draggable={true}
+      onDragStart={(e) => {
+        const escapedCol = colName.includes(' ') || /[^a-zA-Z0-9_]/.test(colName) ? `"${colName}"` : colName;
+        e.dataTransfer.setData('text/plain', escapedCol);
+      }}
       style={{
         padding: '6px 12px',
         textAlign: 'left',
@@ -75,6 +80,7 @@ const TableHeader: React.FC<TableHeaderProps> = ({
         borderBottom: '2px solid var(--border-color)',
         borderRight: '1px solid var(--border-color)',
         position: 'relative',
+        cursor: 'grab',
         ...stickyStyle
       }}
     >
