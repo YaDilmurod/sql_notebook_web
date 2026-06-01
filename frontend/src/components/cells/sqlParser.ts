@@ -1,6 +1,7 @@
 export interface TableAlias {
   alias: string;
   tableName: string;
+  schema?: string;
   isCte: boolean;
 }
 
@@ -133,9 +134,11 @@ export function parseSqlAliases(sql: string): TableAlias[] {
           }
         } else {
           if (!isKeyword(tokens[j])) {
+            let schema = '';
             let tableName = tokens[j];
             j++;
             if (tokens[j] === '.') {
+              schema = tableName;
               j++;
               if (j < tokens.length && !isKeyword(tokens[j])) {
                 tableName = tokens[j];
@@ -148,13 +151,17 @@ export function parseSqlAliases(sql: string): TableAlias[] {
               if (next.toUpperCase() === 'AS') {
                 j++;
                 if (j < tokens.length && !isKeyword(tokens[j])) {
-                  aliases.push({ alias: tokens[j], tableName, isCte: false });
+                  aliases.push({ alias: tokens[j], tableName, schema, isCte: false });
                   j++;
                 }
               } else if (!isKeyword(next) && next !== ',' && next !== '(' && next !== ')') {
-                aliases.push({ alias: next, tableName, isCte: false });
+                aliases.push({ alias: next, tableName, schema, isCte: false });
                 j++;
+              } else {
+                aliases.push({ alias: tableName, tableName, schema, isCte: false });
               }
+            } else {
+              aliases.push({ alias: tableName, tableName, schema, isCte: false });
             }
           } else {
             break;

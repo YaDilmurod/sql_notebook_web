@@ -171,18 +171,39 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const filteredSuggestions = Array.from(unique.values());
             matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
           } else {
-            // Suggest everything: schemas, tables, columns, keywords, and all table aliases
+            // Suggest everything: schemas, tables, columns, keywords, and all table aliases.
+            // If the query references specific tables on disk, only suggest columns from those tables to keep list relevant.
             const list: Suggestion[] = [];
             const cache = apiClient.getSchemaCache();
+            
+            const referencedTables = new Map<string, string>(); // tableName.toUpperCase() -> schema.toUpperCase()
+            aliases.forEach(a => {
+              if (!a.isCte && a.tableName) {
+                referencedTables.set(a.tableName.toUpperCase(), a.schema?.toUpperCase() || '');
+              }
+            });
+
+            const hasReferencedTables = referencedTables.size > 0;
+
             if (cache) {
               cache.forEach(t => {
                 if (t.schema) {
                   list.push({ label: t.schema, kind: 'schema' });
                 }
                 list.push({ label: t.name, kind: 'table' });
-                t.columns.forEach(c => {
-                  list.push({ label: c.name, kind: 'column' });
-                });
+                
+                const isReferenced = (() => {
+                  if (!referencedTables.has(t.name.toUpperCase())) return false;
+                  const reqSchema = referencedTables.get(t.name.toUpperCase());
+                  if (!reqSchema) return true; // match any schema if none was explicitly requested
+                  return t.schema?.toUpperCase() === reqSchema;
+                })();
+
+                if (!hasReferencedTables || isReferenced) {
+                  t.columns.forEach(c => {
+                    list.push({ label: c.name, kind: 'column' });
+                  });
+                }
               });
             }
             // Add all table aliases
