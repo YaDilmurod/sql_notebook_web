@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 
 export interface Suggestion {
   label: string;
-  kind: 'keyword' | 'table' | 'column' | 'type' | 'schema';
+  kind: 'keyword' | 'table' | 'view' | 'materialized_view' | 'column' | 'type' | 'schema';
 }
 
 interface AutocompleteDropdownProps {
@@ -86,17 +86,20 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
           }}
         >
           <span style={{ 
-            fontSize: '10px', 
+            fontSize: '9px', 
             textTransform: 'uppercase', 
             padding: '2px 4px', 
             borderRadius: '3px',
             backgroundColor: suggestion.kind === 'keyword' ? 'var(--accent-color)' : 
                              suggestion.kind === 'table' ? '#4CAF50' : 
+                             suggestion.kind === 'view' ? '#2196F3' : 
+                             suggestion.kind === 'materialized_view' ? '#E91E63' : 
                              suggestion.kind === 'type' ? '#9C27B0' : 
                              suggestion.kind === 'schema' ? '#00BCD4' : '#FF9800',
-            color: '#fff'
+            color: '#fff',
+            fontWeight: 600
           }}>
-            {suggestion.kind}
+            {suggestion.kind === 'materialized_view' ? 'matview' : suggestion.kind}
           </span>
           {suggestion.label}
         </div>

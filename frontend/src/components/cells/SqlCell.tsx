@@ -135,7 +135,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
                 const tablesInSchema = cache.filter(t => t.schema && t.schema.toUpperCase() === nameBeforeDot);
                 if (tablesInSchema.length > 0) {
                   isAfterDotSuggestions = true;
-                  dotSuggestions = tablesInSchema.map(t => ({ label: t.name, kind: 'table' }));
+                  dotSuggestions = tablesInSchema.map(t => ({ label: t.name, kind: t.tableType || 'table' }));
                 }
               }
             }
@@ -157,7 +157,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
                 if (t.schema) {
                   list.push({ label: t.schema, kind: 'schema' });
                 }
-                list.push({ label: t.name, kind: 'table' });
+                list.push({ label: t.name, kind: t.tableType || 'table' });
               });
             }
             aliases.forEach(a => {
@@ -190,7 +190,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
                 if (t.schema) {
                   list.push({ label: t.schema, kind: 'schema' });
                 }
-                list.push({ label: t.name, kind: 'table' });
+                list.push({ label: t.name, kind: t.tableType || 'table' });
                 
                 const isReferenced = (() => {
                   if (!referencedTables.has(t.name.toUpperCase())) return false;
