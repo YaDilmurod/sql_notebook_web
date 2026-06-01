@@ -203,6 +203,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
               onSort={handleSort}
               onFilter={handleFilter}
               onProfile={handleProfileColumn}
+              tableName={fullTableName}
             />
           </div>
         )}

@@ -23,20 +23,36 @@ interface TableContainerProps {
   onProfile?: (filterExpr?: string) => Promise<Record<string, unknown>>;
   onFkClick?: (schema: string, table: string, column: string, value: string) => void;
   lastStatus?: CellStatus;
+  tableName?: string;
 }
 
-const isPrimaryKey = (tableID: number, columnID: number) => {
-  if (!tableID || !columnID) return false;
-  const pks = apiClient.getPrimaryKeys();
-  return pks.some((pk) => pk.tableOid === tableID && pk.columnId === columnID);
-};
+function extractTableFromName(queryText?: string): { schema: string; table: string } | null {
+  if (!queryText) return null;
+  const clean = queryText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
+  const regex = /\bFROM\s+(?:(?:"([^"]+)"|([a-zA-Z0-9_-]+))\.)?(?:"([^"]+)"|([a-zA-Z0-9_-]+))/i;
+  const match = clean.match(regex);
+  if (!match) return null;
+  
+  const schema = match[1] || match[2] || 'public';
+  const table = match[3] || match[4];
+  if (!table) return null;
+  
+  return { schema, table };
+}
 
-const getForeignKeyInfo = (tableID: number, columnID: number) => {
-  if (!tableID || !columnID) return null;
-  const fks = apiClient.getForeignKeys();
-  const fk = fks.find((fk) => fk.sourceTableOid === tableID && fk.sourceColumnId === columnID);
-  return fk || null;
-};
+function parseQualifiedTableName(fullName: string): { schema: string; table: string } {
+  const parts = fullName.split('.');
+  if (parts.length === 2) {
+    return {
+      schema: parts[0].replace(/^["']|["']$/g, '').trim(),
+      table: parts[1].replace(/^["']|["']$/g, '').trim()
+    };
+  }
+  return {
+    schema: 'public',
+    table: fullName.replace(/^["']|["']$/g, '').trim()
+  };
+}
 
 const TableContainer: React.FC<TableContainerProps> = ({
   idx,
@@ -45,9 +61,81 @@ const TableContainer: React.FC<TableContainerProps> = ({
   onFilter,
   onProfile,
   onFkClick,
-  lastStatus
+  lastStatus,
+  tableName
 }) => {
-  const { rows = [], fields = [], elapsedMs = 0, hasMore = false, currentSort } = data;
+  const { rows = [], fields = [], elapsedMs = 0, hasMore = false, currentSort, query } = data;
+
+  const resolvedTableInfo = useMemo(() => {
+    if (tableName) {
+      return parseQualifiedTableName(tableName);
+    }
+    return extractTableFromName(query);
+  }, [tableName, query]);
+
+  const isPrimaryKey = useCallback((tableID: number, columnID: number, colName: string) => {
+    const pks = apiClient.getPrimaryKeys();
+    
+    // 1. Try matching by OID
+    if (tableID && columnID) {
+      const found = pks.some((pk) => pk.tableOid === tableID && pk.columnId === columnID);
+      if (found) return true;
+    }
+    
+    // 2. Try matching by name
+    if (resolvedTableInfo) {
+      const { schema, table } = resolvedTableInfo;
+      // Exact schema + table match
+      let found = pks.some((pk) => 
+        pk.tableName === table && 
+        pk.tableSchema === schema && 
+        pk.columnName === colName
+      );
+      if (found) return true;
+      
+      // Fallback matching table name across any schema if schema was public/omitted
+      if (schema === 'public') {
+        found = pks.some((pk) => 
+          pk.tableName === table && 
+          pk.columnName === colName
+        );
+        if (found) return true;
+      }
+    }
+    return false;
+  }, [resolvedTableInfo]);
+
+  const getForeignKeyInfo = useCallback((tableID: number, columnID: number, colName: string) => {
+    const fks = apiClient.getForeignKeys();
+    
+    // 1. Try matching by OID
+    if (tableID && columnID) {
+      const fk = fks.find((fk) => fk.sourceTableOid === tableID && fk.sourceColumnId === columnID);
+      if (fk) return fk;
+    }
+    
+    // 2. Try matching by name
+    if (resolvedTableInfo) {
+      const { schema, table } = resolvedTableInfo;
+      // Exact schema + table match
+      let fk = fks.find((fk) => 
+        fk.sourceTable === table && 
+        fk.sourceSchema === schema && 
+        fk.sourceColumn === colName
+      );
+      if (fk) return fk;
+      
+      // Fallback matching table name across any schema if schema was public/omitted
+      if (schema === 'public') {
+        fk = fks.find((fk) => 
+          fk.sourceTable === table && 
+          fk.sourceColumn === colName
+        );
+        if (fk) return fk;
+      }
+    }
+    return null;
+  }, [resolvedTableInfo]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -540,8 +628,8 @@ const TableContainer: React.FC<TableContainerProps> = ({
                 {headers.map((h) => {
                   const fi = fieldInfoMap[h];
                   const hasFi = !!fi;
-                  const isPk = hasFi && isPrimaryKey(fi.tableID, fi.columnID);
-                  const fk = hasFi ? getForeignKeyInfo(fi.tableID, fi.columnID) : null;
+                  const isPk = hasFi && isPrimaryKey(fi.tableID, fi.columnID, h);
+                  const fk = hasFi ? getForeignKeyInfo(fi.tableID, fi.columnID, h) : null;
 
                   return (
                     <TableHeader
@@ -592,7 +680,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
                     
                     {headers.map((h) => {
                       const fi = fieldInfoMap[h];
-                      const fk = fi ? getForeignKeyInfo(fi.tableID, fi.columnID) : null;
+                      const fk = fi ? getForeignKeyInfo(fi.tableID, fi.columnID, h) : null;
                       const cellKey = getCellKey(i, h);
 
                       return (

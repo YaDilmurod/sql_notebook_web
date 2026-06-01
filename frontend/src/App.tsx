@@ -678,6 +678,7 @@ function App() {
                     onFilter={() => {}}
                     onProfile={handleProfilePreviewColumn}
                     onFkClick={(schema, table, column, value) => setFkPreview({ schema, table, column, value })}
+                    tableName={previewTable.name}
                   />
                 )}
               </div>

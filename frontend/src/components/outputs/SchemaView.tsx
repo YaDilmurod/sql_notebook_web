@@ -214,8 +214,8 @@ const SchemaView: React.FC<SchemaViewProps> = ({
                           style={{ cursor: 'grab' }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (onViewDdl) {
-                              onViewDdl(t.name, t.tableType, t.schema);
+                            if (onPreviewTable) {
+                              onPreviewTable(fullName);
                             }
                           }}
                         >

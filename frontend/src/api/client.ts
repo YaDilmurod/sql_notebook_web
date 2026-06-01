@@ -216,11 +216,14 @@ export const apiClient = {
         body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile })
       });
       const data = await res.json();
-      if (data && !data.error) {
-        if (sortColumn && sortDirection && sortDirection !== 'RESET') {
-          data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
-        } else {
-          data.currentSort = null;
+      if (data) {
+        data.query = query;
+        if (!data.error) {
+          if (sortColumn && sortDirection && sortDirection !== 'RESET') {
+            data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
+          } else {
+            data.currentSort = null;
+          }
         }
       }
       return data;

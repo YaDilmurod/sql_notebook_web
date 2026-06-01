@@ -11,6 +11,7 @@ interface DataTableProps {
   onProfile?: (filterExpr?: string) => Promise<Record<string, unknown>>;
   onFkClick?: (schema: string, table: string, column: string, value: string) => void;
   lastStatus?: CellStatus;
+  tableName?: string;
 }
 
 const DataTable: React.FC<DataTableProps> = (props) => {
