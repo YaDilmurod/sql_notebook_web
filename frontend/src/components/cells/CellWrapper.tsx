@@ -119,7 +119,15 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
       });
       if (formatted !== currentValue) {
         saveHistorySnapshot();
-        updateCell(cell.id, c => ({ ...c, content: formatted }));
+        const ta = document.getElementById(`sqlnb-textarea-${cell.id}`) as HTMLTextAreaElement;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(0, ta.value.length);
+          document.execCommand('insertText', false, formatted);
+          ta.setSelectionRange(0, 0);
+        } else {
+          updateCell(cell.id, c => ({ ...c, content: formatted }));
+        }
       }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
