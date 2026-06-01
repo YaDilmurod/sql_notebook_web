@@ -85,6 +85,12 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     const pos = target.selectionStart;
     const text = target.value;
     
+    // Do not trigger autocomplete if the cursor is immediately followed by a word character (alphanumeric/underscore)
+    if (pos < text.length && /[\w_]/.test(text[pos])) {
+      closeAutocomplete();
+      return;
+    }
+    
     // Find the current word
     let start = pos - 1;
     while (start >= 0 && /[\w_]/.test(text[start])) {
