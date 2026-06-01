@@ -26,7 +26,7 @@ const Notebook: React.FC<NotebookProps> = ({
     const newCell: CellData = {
       id: crypto.randomUUID(),
       type,
-      content: type === 'sql' ? 'SELECT 1;' : ''
+      content: ''
     };
     if (type === 'sql') newCell.name = `table_${pos}`;
     

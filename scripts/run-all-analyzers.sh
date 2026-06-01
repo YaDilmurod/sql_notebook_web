@@ -5,7 +5,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-ARTIFACT_DIR="/Users/didi/.gemini/antigravity/brain/3272568d-5d1c-4293-a98f-3ce95c8a33ac"
+ARTIFACT_DIR="/Users/didi/.gemini/antigravity/brain/3d850d1f-c90e-4637-bd6b-82d99a40b81d"
 
 echo "=== Starting Full Codebase Quality & Security Assessment ==="
 

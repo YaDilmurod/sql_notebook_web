@@ -54,7 +54,7 @@ export function useProjectManager({
     cells: [
       { id: '1', type: 'connection', content: 'postgres||' },
       { id: '2', type: 'schema', content: '' },
-      { id: '3', type: 'sql', content: 'SELECT 1;', name: 'table_1' }
+      { id: '3', type: 'sql', content: '', name: 'table_1' }
     ],
     name: 'Untitled Project'
   }));
@@ -170,7 +170,7 @@ export function useProjectManager({
     const newCells: CellData[] = [
       { id: crypto.randomUUID(), type: 'connection', content: 'postgres||' },
       { id: crypto.randomUUID(), type: 'schema', content: '' },
-      { id: crypto.randomUUID(), type: 'sql', content: 'SELECT 1;', name: 'table_1' }
+      { id: crypto.randomUUID(), type: 'sql', content: '', name: 'table_1' }
     ];
     setCells(newCells);
     setActiveProjectId('');
@@ -211,7 +211,7 @@ export function useProjectManager({
     const newCells: CellData[] = [
       { id: crypto.randomUUID(), type: 'connection', content: 'postgres||' },
       { id: crypto.randomUUID(), type: 'schema', content: '' },
-      { id: crypto.randomUUID(), type: 'sql', content: 'SELECT 1;', name: 'table_1' }
+      { id: crypto.randomUUID(), type: 'sql', content: '', name: 'table_1' }
     ];
     setCells(newCells);
     setActiveProjectId('');

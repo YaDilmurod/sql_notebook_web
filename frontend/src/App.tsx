@@ -38,7 +38,7 @@ function App() {
   } = useNotebookHistory([
     { id: '1', type: 'connection', content: 'postgres||' },
     { id: '2', type: 'schema', content: '' },
-    { id: '3', type: 'sql', content: 'SELECT 1;', name: 'table_1' }
+    { id: '3', type: 'sql', content: '', name: 'table_1' }
   ]);
 
   const [isConnected, setIsConnected] = useState(false);
