@@ -109,43 +109,54 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         // 1. Parse aliases from the query
         const aliases = parseSqlAliases(text);
         
-        // 2. Check if we are typing after a dot (e.g. alias.col)
-        let isAliasColumn = false;
-        let aliasColumns: Suggestion[] = [];
+        // 2. Check if we are typing after a dot (e.g. alias.col or schema.table)
+        let isAfterDotSuggestions = false;
+        let dotSuggestions: Suggestion[] = [];
         if (isAfterDot) {
           let aliasStart = start - 2;
           while (aliasStart >= 0 && /[\w_]/.test(text[aliasStart])) {
             aliasStart--;
           }
           aliasStart++;
-          const aliasName = text.substring(aliasStart, start - 1).toUpperCase();
-          if (aliasName.length > 0) {
-            const matchingAlias = aliases.find(a => a.alias.toUpperCase() === aliasName);
-            const targetTableName = matchingAlias ? matchingAlias.tableName.toUpperCase() : aliasName;
+          const nameBeforeDot = text.substring(aliasStart, start - 1).toUpperCase();
+          if (nameBeforeDot.length > 0) {
+            const matchingAlias = aliases.find(a => a.alias.toUpperCase() === nameBeforeDot);
+            const targetTableName = matchingAlias ? matchingAlias.tableName.toUpperCase() : nameBeforeDot;
             
             const cache = apiClient.getSchemaCache();
             if (cache) {
+              // Check if nameBeforeDot is a table alias or table name
               const table = cache.find(t => t.name.toUpperCase() === targetTableName);
               if (table) {
-                isAliasColumn = true;
-                aliasColumns = table.columns.map(c => ({ label: c.name, kind: 'column' }));
+                isAfterDotSuggestions = true;
+                dotSuggestions = table.columns.map(c => ({ label: c.name, kind: 'column' }));
+              } else {
+                // Check if nameBeforeDot is a schema name
+                const tablesInSchema = cache.filter(t => t.schema && t.schema.toUpperCase() === nameBeforeDot);
+                if (tablesInSchema.length > 0) {
+                  isAfterDotSuggestions = true;
+                  dotSuggestions = tablesInSchema.map(t => ({ label: t.name, kind: 'table' }));
+                }
               }
             }
           }
         }
         
-        if (isAliasColumn) {
-          matched = aliasColumns.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+        if (isAfterDotSuggestions) {
+          matched = dotSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
         } else {
           // Check if we are expecting a table name
           const expectingTable = isExpectingTable(text, start);
           
           if (expectingTable) {
-            // Only suggest tables/views/matviews and CTE aliases
+            // Only suggest schemas, tables/views/matviews and CTE aliases
             const list: Suggestion[] = [];
             const cache = apiClient.getSchemaCache();
             if (cache) {
               cache.forEach(t => {
+                if (t.schema) {
+                  list.push({ label: t.schema, kind: 'schema' });
+                }
                 list.push({ label: t.name, kind: 'table' });
               });
             }
@@ -160,11 +171,14 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const filteredSuggestions = Array.from(unique.values());
             matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
           } else {
-            // Suggest everything: tables, columns, keywords, and all table aliases
+            // Suggest everything: schemas, tables, columns, keywords, and all table aliases
             const list: Suggestion[] = [];
             const cache = apiClient.getSchemaCache();
             if (cache) {
               cache.forEach(t => {
+                if (t.schema) {
+                  list.push({ label: t.schema, kind: 'schema' });
+                }
                 list.push({ label: t.name, kind: 'table' });
                 t.columns.forEach(c => {
                   list.push({ label: c.name, kind: 'column' });
