@@ -32,6 +32,8 @@ export function useProjectManager({
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [tempProjectName, setTempProjectName] = useState(activeProjectName);
   const [queryHistory, setQueryHistory] = useState<HistoryEntry[]>([]);
+  const [lastLoadedUpdatedAt, setLastLoadedUpdatedAt] = useState<number | null>(null);
+  const [isDiskChanged, setIsDiskChanged] = useState<boolean>(false);
 
   // Keep a ref of cells for handlers
   const cellsRef = useRef(cells);
@@ -99,6 +101,10 @@ export function useProjectManager({
           cells: res.project.cells.map((c: CellData) => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
           name: res.project.name
         });
+        if (res.project.updatedAt) {
+          setLastLoadedUpdatedAt(res.project.updatedAt);
+        }
+        setIsDiskChanged(false);
         toast.success(`Project "${res.project.name}" loaded successfully`);
 
         // Auto-connect or disconnect based on project cell content
@@ -181,6 +187,8 @@ export function useProjectManager({
       cells: newCells.map((c: CellData) => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
       name: 'New Project'
     });
+    setLastLoadedUpdatedAt(null);
+    setIsDiskChanged(false);
     apiClient.disconnect().catch(err => console.error('Failed to disconnect on new project:', err));
     setIsConnected(false);
     setDbName('');
@@ -223,6 +231,8 @@ export function useProjectManager({
       cells: newCells.map((c: CellData) => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
       name: 'New Project'
     });
+    setLastLoadedUpdatedAt(null);
+    setIsDiskChanged(false);
     apiClient.disconnect().catch(err => console.error('Failed to disconnect on create project:', err));
     setIsConnected(false);
     setDbName('');
@@ -306,6 +316,10 @@ export function useProjectManager({
           cells: cells.map(c => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
           name: activeProjectName
         });
+        if (res.project.updatedAt) {
+          setLastLoadedUpdatedAt(res.project.updatedAt);
+        }
+        setIsDiskChanged(false);
         toast.success(`Project "${activeProjectName}" saved successfully`);
       }
     } catch (err: unknown) {
@@ -353,6 +367,10 @@ export function useProjectManager({
           cells: updatedCells.map(c => ({ id: c.id, type: c.type, content: c.content, name: c.name })),
           name: activeProjectNameRef.current
         });
+        if (res.project.updatedAt) {
+          setLastLoadedUpdatedAt(res.project.updatedAt);
+        }
+        setIsDiskChanged(false);
         toast.success('Connection saved to project successfully');
       }
     } catch (err: unknown) {
@@ -394,8 +412,40 @@ export function useProjectManager({
     return () => clearTimeout(timer);
   }, [loadProjectList]);
 
+  // Polling for disk changes
+  useEffect(() => {
+    if (!activeProjectId) {
+      setIsDiskChanged(false);
+      return;
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await apiClient.getProjects();
+        if (res.success && res.projects) {
+          setProjects(res.projects);
+          const currentProj = res.projects.find(p => p.id === activeProjectId);
+          if (currentProj && lastLoadedUpdatedAt) {
+            // Check if disk version is newer than loaded version
+            if (currentProj.updatedAt > lastLoadedUpdatedAt) {
+              setIsDiskChanged(true);
+            } else {
+              setIsDiskChanged(false);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to poll projects for changes', err);
+      }
+    }, 7000); // Poll every 7 seconds
+
+    return () => clearInterval(interval);
+  }, [activeProjectId, lastLoadedUpdatedAt]);
+
   return {
     projects,
+    isDiskChanged,
+    setIsDiskChanged,
     activeProjectName,
     isSaving,
     isProjectSelectorOpen,

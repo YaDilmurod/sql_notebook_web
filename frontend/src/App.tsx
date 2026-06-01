@@ -78,6 +78,8 @@ function App() {
     tempProjectName,
     queryHistory,
     isDirty,
+    isDiskChanged,
+    setIsDiskChanged,
     loadProject,
     handleNewProject,
     handleCreateNewProject,
@@ -454,10 +456,31 @@ function App() {
           id="btn-refresh-file" 
           onClick={handleRefreshProject}
           title="Migrate this notebook to the latest format" 
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }}
+          style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '4px', 
+            fontSize: '12px', 
+            marginLeft: '8px',
+            position: 'relative',
+            backgroundColor: isDiskChanged ? 'rgba(239, 68, 68, 0.1)' : undefined,
+            borderColor: isDiskChanged ? 'rgba(239, 68, 68, 0.4)' : undefined,
+            color: isDiskChanged ? 'var(--danger)' : undefined
+          }}
         >
-          <RefreshCw size={14} />
+          <RefreshCw size={14} className={isDiskChanged ? "spin" : ""} />
           Refresh File
+          {isDiskChanged && (
+            <span style={{
+              position: 'absolute',
+              top: '-4px',
+              right: '-4px',
+              width: '8px',
+              height: '8px',
+              backgroundColor: 'var(--danger)',
+              borderRadius: '50%'
+            }} />
+          )}
         </button>
 
         <button 
@@ -473,6 +496,34 @@ function App() {
         
         <div style={{ flex: 1 }} />
       </div>
+
+      {isDiskChanged && (
+        <div style={{
+          backgroundColor: 'rgba(239, 68, 68, 0.08)',
+          borderBottom: '1px solid rgba(239, 68, 68, 0.15)',
+          color: 'var(--danger)',
+          padding: '8px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: '13px',
+          fontWeight: 500,
+          backdropFilter: 'blur(8px)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--danger)' }}></span>
+            <span>⚠️ <strong>Notice:</strong> The project file has been changed on disk (e.g. by an external tool or agent). Refresh to sync changes.</span>
+          </div>
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <button className="btn-action" onClick={handleRefreshProject} style={{ padding: '3px 8px', fontSize: '11px', borderColor: 'var(--danger)', color: 'var(--danger)', cursor: 'pointer' }}>
+              Refresh File
+            </button>
+            <button className="btn-action" onClick={() => setIsDiskChanged(false)} style={{ padding: '3px 8px', fontSize: '11px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="app-workspace">
         <aside className="connection-panel">
