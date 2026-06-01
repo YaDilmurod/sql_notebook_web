@@ -103,6 +103,7 @@ export function useProjectManager({
         });
         if (res.project.updatedAt) {
           setLastLoadedUpdatedAt(res.project.updatedAt);
+          apiClient.setLastProjectSaveTimestamp(res.project.updatedAt);
         }
         setIsDiskChanged(false);
         toast.success(`Project "${res.project.name}" loaded successfully`);
@@ -425,9 +426,10 @@ export function useProjectManager({
         if (res.success && res.projects) {
           setProjects(res.projects);
           const currentProj = res.projects.find(p => p.id === activeProjectId);
-          if (currentProj && lastLoadedUpdatedAt) {
-            // Check if disk version is newer than loaded version
-            if (currentProj.updatedAt > lastLoadedUpdatedAt) {
+          if (currentProj) {
+            const lastLocalSave = apiClient.getLastProjectSaveTimestamp();
+            const referenceTime = lastLocalSave || lastLoadedUpdatedAt;
+            if (referenceTime && currentProj.updatedAt > referenceTime) {
               setIsDiskChanged(true);
             } else {
               setIsDiskChanged(false);

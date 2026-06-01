@@ -111,6 +111,7 @@ let cachedForeignKeys: ForeignKeyInfo[] = [];
 let cachedPrimaryKeys: PrimaryKeyInfo[] = [];
 
 let activeConnectionString: string | null = null;
+let lastProjectSaveTimestamp: number | null = null;
 
 async function withAutoReconnect<T>(fn: () => Promise<T>): Promise<T> {
   const result = await fn();
@@ -327,11 +328,23 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, cells, history })
     });
-    return res.json();
+    const data = await res.json();
+    if (data && data.success && data.project && data.project.updatedAt) {
+      lastProjectSaveTimestamp = data.project.updatedAt;
+    }
+    return data;
   },
 
   async deleteProject(id: string): Promise<{ success: boolean; error?: string }> {
     const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
     return res.json();
+  },
+
+  getLastProjectSaveTimestamp(): number | null {
+    return lastProjectSaveTimestamp;
+  },
+
+  setLastProjectSaveTimestamp(ts: number | null) {
+    lastProjectSaveTimestamp = ts;
   }
 };
