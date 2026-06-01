@@ -33,6 +33,7 @@ lerna-debug.log*
 # SQL Notebook Web local storage (SENSITIVE CREDENTIALS & NOTEBOOKS)
 backend/connections.db
 backend/projects/
+backend/history/
 .chrome_profile/
 
 # Local reports
@@ -50,4 +51,4 @@ reports/
 !**/README.md
 
 # Agent skills
-SKILLS/
+SKILLS

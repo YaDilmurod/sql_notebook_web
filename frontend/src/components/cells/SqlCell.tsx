@@ -509,7 +509,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     }
   };
 
-  const contentHeight = Math.max(250, lineCount * 21 + 32);
+  const contentHeight = lineCount * 21 + 32;
 
   const hasOutput = !!cell._outputData;
 

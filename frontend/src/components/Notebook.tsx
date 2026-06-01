@@ -28,7 +28,16 @@ const Notebook: React.FC<NotebookProps> = ({
       type,
       content: ''
     };
-    if (type === 'sql') newCell.name = `table_${pos}`;
+    if (type === 'sql') {
+      const existingNames = new Set(cells.map(c => c.name).filter(Boolean));
+      let counter = Math.max(1, pos);
+      let candidate = `table_${counter}`;
+      while (existingNames.has(candidate)) {
+        counter++;
+        candidate = `table_${counter}`;
+      }
+      newCell.name = candidate;
+    }
     
     setCells(prev => {
       const copy = [...prev];

@@ -345,16 +345,24 @@ function App() {
 
   const handleInsertQueryAsCell = useCallback((query: string) => {
     saveHistorySnapshot();
+    const existingNames = new Set(cells.map(c => c.name).filter(Boolean));
+    let counter = Math.max(1, cells.length + 1);
+    let candidate = `table_${counter}`;
+    while (existingNames.has(candidate)) {
+      counter++;
+      candidate = `table_${counter}`;
+    }
+
     const newCell: CellData = {
       id: crypto.randomUUID(),
       type: 'sql',
       content: query,
-      name: `table_${cells.length + 1}`
+      name: candidate
     };
     setCells(prev => [...prev, newCell]);
     setIsHistoryOpen(false);
     toast.success('Query inserted as a new cell');
-  }, [cells.length, setCells, saveHistorySnapshot, toast]);
+  }, [cells, setCells, saveHistorySnapshot, toast]);
 
   // Hook global keyboard shortcuts
   useKeyboardShortcuts({
