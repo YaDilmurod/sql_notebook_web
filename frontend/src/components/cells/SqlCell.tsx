@@ -269,8 +269,8 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
   };
 
   const handleKeyUp = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Backspace') {
-      checkAutocomplete(e.currentTarget);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      closeAutocomplete();
     }
   };
 
@@ -582,7 +582,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             onKeyUp={handleKeyUp}
             onClick={(e) => {
               handleClick(e);
-              checkAutocomplete(e.currentTarget);
+              closeAutocomplete();
             }}
             onDrop={(e) => {
               const target = e.currentTarget;
