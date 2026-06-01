@@ -3,7 +3,7 @@ import type { CellData } from './types';
 import Notebook from './components/Notebook';
 import NavigatorPanel from './components/ui/NavigatorPanel';
 import ProjectSelectorModal from './components/ui/ProjectSelectorModal';
-import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History } from 'lucide-react';
+import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft } from 'lucide-react';
 import { apiClient } from './api/client';
 import { useNotebookHistory } from './hooks/useNotebookHistory';
 import { useProjectManager } from './hooks/useProjectManager';
@@ -79,7 +79,6 @@ function App() {
     queryHistory,
     isDirty,
     isDiskChanged,
-    setIsDiskChanged,
     loadProject,
     handleNewProject,
     handleCreateNewProject,
@@ -124,6 +123,15 @@ function App() {
     setPreviewTable,
     setDdlInfo
   } = useSchemaManager({ isConnected });
+
+  const [showConnectionPanel, setShowConnectionPanel] = useState<boolean>(() => {
+    const saved = localStorage.getItem('sql_notebook_show_connection_panel');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('sql_notebook_show_connection_panel', String(showConnectionPanel));
+  }, [showConnectionPanel]);
 
   // Keep API client updated with the active connection string for automatic reconnection
   useEffect(() => {
@@ -389,7 +397,27 @@ function App() {
   return (
     <div id="app">
       <div className="notebook-toolbar">
-        
+        {/* Connection Panel Sidebar Toggle */}
+        <button 
+          className="btn-action" 
+          onClick={() => setShowConnectionPanel(prev => !prev)}
+          style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center', 
+            width: '28px', 
+            height: '28px', 
+            padding: 0,
+            marginRight: '8px',
+            backgroundColor: showConnectionPanel ? 'var(--bg-surface-hover)' : 'var(--bg-surface)',
+            color: showConnectionPanel ? 'var(--text-main)' : 'var(--text-subtle)',
+            borderColor: showConnectionPanel ? 'var(--text-subtle)' : 'var(--border-color)'
+          }}
+          title={showConnectionPanel ? "Collapse Connection Panel" : "Expand Connection Panel"}
+        >
+          <PanelLeft size={16} />
+        </button>
+
         {/* Project Management UI */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderRight: '1px solid var(--border-color)', paddingRight: '12px', marginRight: '4px' }}>
           <FileCode2 size={16} style={{ color: 'var(--text-muted)' }} />
@@ -415,9 +443,33 @@ function App() {
             Open
           </button>
 
-          <button className="btn-action" onClick={handleSaveProject} disabled={isSaving} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="Save Project to Workspace">
+          <button 
+            className="btn-action" 
+            onClick={handleSaveProject} 
+            disabled={isSaving} 
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '4px', 
+              fontSize: '12px',
+              position: 'relative'
+            }} 
+            title="Save Project to Workspace"
+          >
             {isSaving ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
             Save
+            {isDirty && (
+              <span style={{
+                position: 'absolute',
+                top: '-4px',
+                right: '-4px',
+                width: '8px',
+                height: '8px',
+                backgroundColor: 'var(--warning)',
+                borderRadius: '50%',
+                boxShadow: '0 0 0 2px var(--bg-surface)'
+              }} />
+            )}
           </button>
         </div>
 
@@ -462,13 +514,10 @@ function App() {
             gap: '4px', 
             fontSize: '12px', 
             marginLeft: '8px',
-            position: 'relative',
-            backgroundColor: isDiskChanged ? 'rgba(239, 68, 68, 0.1)' : undefined,
-            borderColor: isDiskChanged ? 'rgba(239, 68, 68, 0.4)' : undefined,
-            color: isDiskChanged ? 'var(--danger)' : undefined
+            position: 'relative'
           }}
         >
-          <RefreshCw size={14} className={isDiskChanged ? "spin" : ""} />
+          <RefreshCw size={14} />
           Refresh File
           {isDiskChanged && (
             <span style={{
@@ -477,8 +526,9 @@ function App() {
               right: '-4px',
               width: '8px',
               height: '8px',
-              backgroundColor: 'var(--danger)',
-              borderRadius: '50%'
+              backgroundColor: 'var(--warning)',
+              borderRadius: '50%',
+              boxShadow: '0 0 0 2px var(--bg-surface)'
             }} />
           )}
         </button>
@@ -497,36 +547,10 @@ function App() {
         <div style={{ flex: 1 }} />
       </div>
 
-      {isDiskChanged && (
-        <div style={{
-          backgroundColor: 'rgba(239, 68, 68, 0.08)',
-          borderBottom: '1px solid rgba(239, 68, 68, 0.15)',
-          color: 'var(--danger)',
-          padding: '8px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '13px',
-          fontWeight: 500,
-          backdropFilter: 'blur(8px)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--danger)' }}></span>
-            <span>⚠️ <strong>Notice:</strong> The project file has been changed on disk (e.g. by an external tool or agent). Refresh to sync changes.</span>
-          </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button className="btn-action" onClick={handleRefreshProject} style={{ padding: '3px 8px', fontSize: '11px', borderColor: 'var(--danger)', color: 'var(--danger)', cursor: 'pointer' }}>
-              Refresh File
-            </button>
-            <button className="btn-action" onClick={() => setIsDiskChanged(false)} style={{ padding: '3px 8px', fontSize: '11px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+
 
       <div className="app-workspace">
-        <aside className="connection-panel">
+        <aside className={`connection-panel ${!showConnectionPanel ? 'collapsed' : ''}`}>
           <div className="sidebar-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', paddingBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 className="sidebar-title">Connection Panel</h3>

@@ -92,7 +92,6 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
         onConfigChange(newConfig);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns]);
 
   // Initialize & resize chart

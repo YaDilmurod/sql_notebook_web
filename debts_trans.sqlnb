@@ -1,0 +1,43 @@
+{
+  "cells": [
+    {
+      "type": "connection",
+      "content": "postgres||postgresql://read_user:711v5xCMSErr!@10.7.9.41:5432/analytic_db"
+    },
+    {
+      "type": "schema",
+      "content": ""
+    },
+    {
+      "type": "markdown",
+      "content": "we are getting latest debt from debts table\nand we have transformation to clean out debts by slighly bigger amount \nwhen abs(floor(debt_period)) between 1 and 1000 then 0"
+    },
+    {
+      "type": "sql",
+      "content": "with latest_debts as (\n    select \n        patient_id,\n        invoice_sum::int as invoice_sum,\n        payment_sum::int as payment_sum,\n        case\n            when abs(floor(debt_period)) between 1 and 1000 then 0\n            else debt_period\n        end debt, \n        cdate\n    from akfa_medline.debts\n    where \n        cdate = (select max(cdate) from akfa_medline.debts)\n        and patient_id is not null\n)\nselect p.amb_card_no, latest_debts.* \nfrom latest_debts \nleft join akfa_medline.mart_patients as p using(patient_id)\nwhere debt < 0\norder by debt desc",
+      "name": "debts"
+    },
+    {
+      "type": "chart",
+      "content": "{\"ds\":\"debts\",\"type\":\"hbar\",\"x\":\"patient_id\",\"y\":\"debt\",\"color\":\"\",\"agg\":\"sum\",\"sortBy\":\"y\",\"sortOrder\":\"asc\"}"
+    },
+    {
+      "type": "sql",
+      "content": "with cte as (\n    SELECT \n        patient_id, \n        invoice_numb as invoice_id, \n        max(invoice_date)::date as invoice_date,\n        MAX(invoice_sum)::numeric AS invoice_amount\nFROM akfa_medline.payments\nWHERE invoice_numb IS NOT NULL AND patient_id IS NOT NULL\nGROUP BY 1, 2\n),\ncte1 as (\nselect *, row_number() over(partition by patient_id, invoice_id) \nfrom cte\n)\nselect * \nfrom cte1",
+      "name": "invoices"
+    },
+    {
+      "type": "markdown",
+      "content": "we noticed that 58 rows have not standard payment_num which makes is hard to understand is it payment or refund."
+    },
+    {
+      "type": "sql",
+      "content": "WITH cte AS (\n    SELECT \n        patient_id, \n        payment_numb,\n        MAX(payment_date)::date AS payment_date,\n        CASE \n            WHEN payment_numb LIKE '%ref_%' THEN -ABS(MAX(payment_sum)::numeric)\n            WHEN payment_numb LIKE '%pay_%' THEN ABS(MAX(payment_sum)::numeric)\n            ELSE ABS(MAX(payment_sum)::numeric)\n        END AS payment_amount\n    FROM akfa_medline.payments\n    WHERE payment_numb IS NOT NULL AND patient_id IS NOT NULL\n    GROUP BY 1, 2\n)\nSELECT \n    cte.*, \n    amb_card_no\nFROM cte\nLEFT JOIN akfa_medline.mart_patients USING(patient_id);",
+      "name": "payments"
+    },
+    {
+      "type": "chart",
+      "content": "{\"ds\":\"payments\",\"type\":\"hbar\",\"x\":\"amb_card_no\",\"y\":\"payment_amount\",\"color\":\"\",\"agg\":\"sum\",\"sortBy\":\"y\",\"sortOrder\":\"desc\"}"
+    }
+  ]
+}

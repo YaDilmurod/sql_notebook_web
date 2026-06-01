@@ -75,7 +75,6 @@ const SummaryCell: React.FC<SummaryCellProps> = ({ cell, updateCell, cells, idx 
       }, 0);
       return () => clearTimeout(timer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileData, sourceCell?._outputData]);
 
   const handleSourceChange = React.useCallback((val: string) => {

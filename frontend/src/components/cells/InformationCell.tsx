@@ -206,7 +206,6 @@ const InformationCell: React.FC<InformationCellProps> = ({ cell, updateCell, isA
         sel.addRange(range);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing]);
 
   const handleDoubleClick = () => {
