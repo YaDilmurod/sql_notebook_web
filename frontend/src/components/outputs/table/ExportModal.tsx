@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../../ui/Modal';
 import { Download, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { apiClient } from '../../../api/client';
@@ -39,6 +39,8 @@ const ExportModal: React.FC<ExportModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   // Sync default filename when it changes
   useEffect(() => {
     if (isOpen) {
@@ -48,6 +50,21 @@ const ExportModal: React.FC<ExportModalProps> = ({
       setSuccess(false);
     }
   }, [isOpen, defaultFilename]);
+
+  // Clean up ongoing request on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleInterrupt = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  };
 
   const handleStartExport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +77,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
       return;
     }
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setIsExporting(true);
     setError(null);
     setBytesProcessed(0);
@@ -71,6 +91,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
         headers: {
           'Content-Type': 'application/json'
         },
+        signal: controller.signal,
         body: JSON.stringify({
           query,
           format,
@@ -124,10 +145,15 @@ const ExportModal: React.FC<ExportModalProps> = ({
 
       setSuccess(true);
     } catch (err: any) {
-      console.error('Export Error:', err);
-      setError(err.message || 'An error occurred during export.');
+      if (err.name === 'AbortError') {
+        setError('Export was cancelled by user.');
+      } else {
+        console.error('Export Error:', err);
+        setError(err.message || 'An error occurred during export.');
+      }
     } finally {
       setIsExporting(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -136,7 +162,11 @@ const ExportModal: React.FC<ExportModalProps> = ({
       id={id}
       isOpen={isOpen}
       onClose={() => {
-        if (!isExporting) onClose();
+        if (isExporting) {
+          handleInterrupt();
+        } else {
+          onClose();
+        }
       }}
       title="Export Query Results"
       icon={<Download size={18} />}
@@ -269,20 +299,19 @@ const ExportModal: React.FC<ExportModalProps> = ({
         >
           <button
             type="button"
-            onClick={onClose}
-            disabled={isExporting}
+            onClick={isExporting ? handleInterrupt : onClose}
             style={{
               padding: '6px 12px',
               borderRadius: 'var(--border-radius-sm)',
               border: '1px solid var(--border-color)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-main)',
-              cursor: isExporting ? 'not-allowed' : 'pointer',
+              background: isExporting ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-surface)',
+              color: isExporting ? 'var(--danger, #ef4444)' : 'var(--text-main)',
+              cursor: 'pointer',
               fontSize: '12px',
               fontWeight: 500
             }}
           >
-            {success ? 'Close' : 'Cancel'}
+            {success ? 'Close' : (isExporting ? 'Interrupt' : 'Cancel')}
           </button>
           {!success && (
             <button
