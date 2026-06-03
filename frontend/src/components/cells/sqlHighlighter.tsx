@@ -47,10 +47,10 @@ export function highlightSql(code: string): React.ReactNode[] {
     let color = 'var(--text-main)';
     const value = match[0];
 
-    const commentColor = 'var(--text-muted)';
-    const stringColor = 'var(--success)';
-    const numberColor = 'var(--warning)';
-    const keywordColor = 'var(--primary)';
+    const commentColor = 'var(--sql-comment)';
+    const stringColor = 'var(--sql-string)';
+    const numberColor = 'var(--sql-number)';
+    const keywordColor = 'var(--sql-keyword)';
 
     if (match[1]) {
       // Block Comment

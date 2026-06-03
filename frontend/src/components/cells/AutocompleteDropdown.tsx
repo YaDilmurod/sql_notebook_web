@@ -96,7 +96,7 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
                              suggestion.kind === 'materialized_view' ? 'var(--danger)' : 
                              suggestion.kind === 'type' ? 'var(--primary)' : 
                              suggestion.kind === 'schema' ? 'var(--primary)' : 'var(--warning)',
-            color: 'var(--text-main)',
+            color: 'var(--bg-app)',
             fontWeight: 600
           }}>
             {suggestion.kind === 'materialized_view' ? 'matview' : suggestion.kind}
