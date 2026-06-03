@@ -220,7 +220,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
           >
             {isExporting && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-main)' }}>
-                <Loader2 className="animate-spin" size={16} style={{ color: 'var(--primary)' }} />
+                <Loader2 className="spin" size={16} style={{ color: 'var(--primary)' }} />
                 <div>
                   <span style={{ fontWeight: 600 }}>Streaming data from database...</span>
                   <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>
@@ -304,7 +304,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
             >
               {isExporting ? (
                 <>
-                  <Loader2 className="animate-spin" size={14} />
+                  <Loader2 className="spin" size={14} />
                   <span>Exporting...</span>
                 </>
               ) : (
