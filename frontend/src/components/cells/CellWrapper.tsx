@@ -180,16 +180,16 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--accent)',
+              color: 'var(--primary)',
               cursor: 'pointer',
               padding: '6px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: '4px',
+              borderRadius: 'var(--border-radius-sm)',
               transition: 'background-color 0.2s',
             }}
-            onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'rgba(56, 139, 253, 0.15)'}
+            onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--border-focus) 15%, transparent)'}
             onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
           >
             {cell._lastStatus?.type === 'running' ? (
@@ -243,7 +243,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
             className="btn-action btn-run-cell" 
             onClick={runSql} 
             title={cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data"} 
-            style={{ color: 'var(--accent)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px' }}
+            style={{ color: 'var(--primary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
             Run
@@ -261,7 +261,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           )}
 
           {/* Status Text (Schema/Chart/Summary) */}
-          <span className="cell-status" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <span className="cell-status" style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
             {/* Status text will go here */}
           </span>
         </div>
@@ -309,7 +309,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px' }}>
             <div className="conn-modal-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Cell/Output Name</label>
+              <label style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-muted)' }}>Cell/Output Name</label>
               <Input
                 type="text"
                 value={tempName}

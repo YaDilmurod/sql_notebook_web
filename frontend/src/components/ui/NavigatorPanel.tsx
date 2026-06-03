@@ -87,12 +87,12 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
       alignItems: 'center',
       gap: '12px',
       padding: '16px 8px',
-      background: 'rgba(26, 26, 26, 0.9)',
+      background: 'color-mix(in srgb, var(--bg-surface) 90%, transparent)',
       backdropFilter: 'blur(8px)',
       WebkitBackdropFilter: 'blur(8px)',
-      border: '1px solid rgba(255, 255, 255, 0.08)',
-      borderRadius: '28px',
-      boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.5)',
+      border: '1px solid color-mix(in srgb, var(--text-main) 8%, transparent)',
+      borderRadius: 'var(--border-radius-lg)',
+      boxShadow: '0 8px 32px 0 color-mix(in srgb, var(--bg-app) 50%, transparent)',
       zIndex: 100
     }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 0' }}>
@@ -115,8 +115,8 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
                   background: 'var(--bg-surface-hover)',
                   color: 'var(--text-main)',
                   padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
+                  borderRadius: 'var(--border-radius-sm)',
+                  fontSize: 'var(--text-sm)',
                   fontWeight: 500,
                   whiteSpace: 'nowrap',
                   pointerEvents: 'none',
@@ -158,9 +158,9 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
                   width: isHighlighted ? '16px' : (isHovered ? '16px' : '12px'),
                   height: isHighlighted ? '4px' : (isHovered ? '4px' : '3px'),
                   background: isHighlighted 
-                    ? '#ffffff' 
-                    : (isHovered ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.25)'),
-                  borderRadius: '2px',
+                    ? 'var(--text-main)' 
+                    : (isHovered ? 'color-mix(in srgb, var(--text-main) 60%, transparent)' : 'color-mix(in srgb, var(--text-main) 25%, transparent)'),
+                  borderRadius: 'var(--border-radius-sm)',
                   transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
                 }} />
               </button>

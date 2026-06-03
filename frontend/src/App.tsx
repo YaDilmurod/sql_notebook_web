@@ -456,18 +456,18 @@ function App() {
             className="project-name-display"
             title="Click to rename project"
           >
-            <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '14px' }}>
+            <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: 'var(--text-base)' }}>
               {activeProjectName}
             </span>
             <Edit2 size={12} style={{ color: 'var(--text-muted)' }} />
           </div>
 
-          <button className="btn-action" onClick={handleNewProject} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="New Project">
+          <button className="btn-action" onClick={handleNewProject} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)' }} title="New Project">
             <Plus size={14} />
             New
           </button>
 
-          <button className="btn-action" onClick={() => setIsProjectSelectorOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }} title="Open Project Selector Modal">
+          <button className="btn-action" onClick={() => setIsProjectSelectorOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)' }} title="Open Project Selector Modal">
             <FolderOpen size={14} />
             Open
           </button>
@@ -480,7 +480,7 @@ function App() {
               display: 'flex', 
               alignItems: 'center', 
               gap: '4px', 
-              fontSize: '12px',
+              fontSize: 'var(--text-sm)',
               position: 'relative'
             }} 
             title="Save Project to Workspace"
@@ -505,7 +505,7 @@ function App() {
         <button 
           className="btn-action" 
           onClick={() => setIsWikiOpen(true)} 
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)', marginLeft: '8px' }} 
           title="SQL Reference & Functions Wiki"
         >
           <BookOpen size={14} />
@@ -515,7 +515,7 @@ function App() {
         <button 
           className="btn-action" 
           onClick={() => setIsShortcutsOpen(true)} 
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)', marginLeft: '8px' }} 
           title="Keyboard Shortcuts Help"
         >
           <Keyboard size={14} />
@@ -525,7 +525,7 @@ function App() {
         <button 
           className="btn-action" 
           onClick={() => setIsHistoryOpen(true)} 
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginLeft: '8px' }} 
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)', marginLeft: '8px' }} 
           title="Execution History"
         >
           <History size={14} />
@@ -541,7 +541,7 @@ function App() {
             display: 'flex', 
             alignItems: 'center', 
             gap: '4px', 
-            fontSize: '12px', 
+            fontSize: 'var(--text-sm)', 
             marginLeft: '8px',
             position: 'relative'
           }}
@@ -588,7 +588,7 @@ function App() {
                   <button 
                     className="btn-action" 
                     onClick={() => setShowFullscreenErd(true)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '4px 6px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
                     title="Show ERD Diagram"
                   >
                     <GitFork size={12} />
@@ -598,7 +598,7 @@ function App() {
                     className="btn-action" 
                     onClick={fetchSchema}
                     disabled={schemaLoading}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '4px 6px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
                     title="Refresh Database Schema"
                   >
                     {schemaLoading ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
@@ -608,7 +608,7 @@ function App() {
               )}
             </div>
             {isConnected && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none', fontWeight: 500 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none', fontWeight: 500 }}>
                 <input type="checkbox" checked={showDetails} onChange={(e) => setShowDetails(e.target.checked)} style={{ cursor: 'pointer', accentColor: 'var(--primary)' }} />
                 <span>Show sizes & counts</span>
               </label>
@@ -641,14 +641,14 @@ function App() {
                     showDetails={showDetails}
                   />
                 ) : (
-                  <div className="sidebar-placeholder" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center' }}>
+                  <div className="sidebar-placeholder" style={{ padding: '16px', color: 'var(--text-muted)', fontSize: 'var(--text-md)', textAlign: 'center' }}>
                     No schema data available.
                   </div>
                 )}
               </div>
             )}
             {!isConnected && (
-              <div className="sidebar-placeholder" style={{ flex: 1, padding: '16px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div className="sidebar-placeholder" style={{ flex: 1, padding: '16px', color: 'var(--text-muted)', fontSize: 'var(--text-md)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 Connect to a database to explore tables, views, and schemas here.
               </div>
             )}
@@ -744,7 +744,7 @@ function App() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px' }}>
             <div className="conn-modal-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Project Name</label>
+              <label style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-muted)' }}>Project Name</label>
               <Input
                 type="text"
                 value={tempProjectName}

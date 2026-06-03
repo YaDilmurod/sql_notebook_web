@@ -67,7 +67,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
           size={state.size || 'sm'}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px' }}>
-            <div style={{ fontSize: '14px', color: 'var(--text-muted)', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
+            <div style={{ fontSize: 'var(--text-base)', color: 'var(--text-muted)', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
               {state.message}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>

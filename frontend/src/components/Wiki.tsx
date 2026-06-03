@@ -73,9 +73,9 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
             <mark 
               key={i} 
               style={{ 
-                backgroundColor: 'rgba(245, 158, 11, 0.3)', 
+                backgroundColor: 'color-mix(in srgb, var(--warning) 30%, transparent)', 
                 color: 'inherit', 
-                borderRadius: '2px', 
+                borderRadius: 'var(--border-radius-sm)', 
                 padding: '0 2px',
                 fontWeight: 'inherit'
               }}
@@ -98,15 +98,15 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
       <>
         {isSearchResult ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-main)' }}>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text-main)' }}>
               {nameNode}
             </div>
             <span style={{
-              fontSize: 9,
+              fontSize: 'var(--text-xs)',
               textTransform: 'uppercase',
               padding: '2px 6px',
-              borderRadius: 3,
-              backgroundColor: 'var(--bg-body)',
+              borderRadius: 'var(--border-radius-sm)',
+              backgroundColor: 'var(--bg-app)',
               color: 'var(--text-muted)',
               border: '1px solid var(--border-color)',
               fontWeight: 600
@@ -115,32 +115,32 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
             </span>
           </div>
         ) : (
-          <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 4, color: 'var(--text-main)' }}>
+          <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', marginBottom: 4, color: 'var(--text-main)' }}>
             {nameNode}
           </div>
         )}
         <div style={{
           fontFamily: 'var(--font-mono)',
-          fontSize: 11,
+          fontSize: 'var(--text-xs)',
           background: 'var(--bg-surface-hover)',
           padding: '2px 6px',
-          borderRadius: 4,
+          borderRadius: 'var(--border-radius-sm)',
           color: 'var(--primary)',
           display: 'inline-block',
           marginBottom: 4
         }}>
           {syntaxNode}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4, marginBottom: item.example ? 6 : 0 }}>
+        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.4, marginBottom: item.example ? 6 : 0 }}>
           {docNode}
         </div>
         {item.example && (
           <div style={{
             fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            background: 'var(--bg-body)',
+            fontSize: 'var(--text-xs)',
+            background: 'var(--bg-app)',
             padding: 8,
-            borderRadius: 4,
+            borderRadius: 'var(--border-radius-sm)',
             color: 'var(--text-main)',
             whiteSpace: 'pre-wrap',
             border: '1px solid var(--border-color)',
@@ -173,7 +173,7 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
         <div key={index} style={{
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-color)',
-          borderRadius: 6,
+          borderRadius: 'var(--border-radius-sm)',
           padding: 12,
           height: 'fit-content'
         }}>
@@ -196,7 +196,7 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
   return (
     <div style={{
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      background: 'var(--bg-body)',
+      background: 'var(--bg-app)',
       borderTop: '1px solid var(--border-color)',
       padding: 16,
       color: 'var(--text-main)',
@@ -206,7 +206,7 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
       boxSizing: 'border-box'
     }}>
       <div style={{
-        fontSize: 14,
+        fontSize: 'var(--text-base)',
         fontWeight: 600,
         marginBottom: 12,
         display: 'flex',
@@ -231,8 +231,8 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
               border: '1px solid var(--border-color)',
               background: 'var(--bg-surface)',
               color: 'var(--text-main)',
-              borderRadius: 4,
-              fontSize: 12,
+              borderRadius: 'var(--border-radius-sm)',
+              fontSize: 'var(--text-sm)',
               outline: 'none',
               width: 200
             }}
@@ -272,13 +272,13 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
             <div key={sec.title} style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--border-color)',
-              borderRadius: 6,
+              borderRadius: 'var(--border-radius-sm)',
               padding: 12,
               height: 'fit-content'
             }}>
               <h3 style={{
                 margin: '0 0 10px 0',
-                fontSize: 12,
+                fontSize: 'var(--text-sm)',
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
                 fontWeight: 600,

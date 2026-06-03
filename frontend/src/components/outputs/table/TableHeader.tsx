@@ -51,16 +51,16 @@ const TableHeader: React.FC<TableHeaderProps> = ({
         position: 'sticky',
         zIndex: 3,
         background: 'var(--bg-surface)',
-        boxShadow: '2px 0 4px rgba(0,0,0,0.06)',
+        boxShadow: '2px 0 4px color-mix(in srgb, var(--bg-app) 6%, transparent)',
         left: leftOffset !== undefined ? `${leftOffset}px` : undefined,
       }
     : {};
 
   let sortIndicator = null;
   if (sortDirection === 'ASC') {
-    sortIndicator = <span style={{ fontSize: '10px', marginLeft: '2px' }}>▲</span>;
+    sortIndicator = <span style={{ fontSize: 'var(--text-xs)', marginLeft: '2px' }}>▲</span>;
   } else if (sortDirection === 'DESC') {
-    sortIndicator = <span style={{ fontSize: '10px', marginLeft: '2px' }}>▼</span>;
+    sortIndicator = <span style={{ fontSize: 'var(--text-xs)', marginLeft: '2px' }}>▼</span>;
   }
 
   const isSorted = sortDirection !== null;
@@ -89,7 +89,7 @@ const TableHeader: React.FC<TableHeaderProps> = ({
         <span
           className="sqlnb-pin"
           title={pinTitle}
-          style={{ cursor: 'pointer', fontSize: '11px', opacity: 0.4, transition: 'opacity .15s' }}
+          style={{ cursor: 'pointer', fontSize: 'var(--text-xs)', opacity: 0.4, transition: 'opacity .15s' }}
           onClick={() => onPinClick(colName)}
         >
           {isPinned ? PINNED_ICON : PIN_ICON}
@@ -148,7 +148,7 @@ const TableHeader: React.FC<TableHeaderProps> = ({
 
         </span>
       </div>
-      <div style={{ color: 'var(--text-subtle)', fontSize: '10px', fontWeight: 400, marginTop: '2px' }}>
+      <div style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)', fontWeight: 400, marginTop: '2px' }}>
         {dataType}
       </div>
     </th>

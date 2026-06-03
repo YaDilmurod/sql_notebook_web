@@ -80,9 +80,9 @@ function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string
   return (
     <div className="sqlnb-unified-diff" style={{
       fontFamily: 'var(--font-mono)',
-      fontSize: '12px',
+      fontSize: 'var(--text-sm)',
       border: '1px solid var(--border-color)',
-      borderRadius: '4px',
+      borderRadius: 'var(--border-radius-sm)',
       overflow: 'hidden',
       background: 'var(--bg-surface-inset)',
       color: 'var(--text-main)',
@@ -93,16 +93,16 @@ function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string
         <tbody>
           {diff.map((line, idx) => {
             const bgColor = line.type === 'added' 
-              ? 'rgba(16, 185, 129, 0.12)' 
+              ? 'color-mix(in srgb, var(--success) 12%, transparent)' 
               : line.type === 'removed' 
-                ? 'rgba(239, 68, 68, 0.12)' 
+                ? 'color-mix(in srgb, var(--danger) 12%, transparent)' 
                 : 'transparent';
             const numColor = 'var(--text-muted)';
             const sign = line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' ';
             const textColor = line.type === 'added' 
-              ? '#34d399' 
+              ? 'var(--success)' 
               : line.type === 'removed' 
-                ? '#f87171' 
+                ? 'var(--danger)' 
                 : 'var(--text-main)';
                 
             let displayLocalNum = '';
@@ -127,11 +127,11 @@ function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string
                   color: numColor,
                   borderRight: '1px solid var(--border-color)',
                   opacity: 0.45,
-                  fontSize: '11px',
+                  fontSize: 'var(--text-xs)',
                   verticalAlign: 'top',
                   paddingTop: '3px',
                   paddingBottom: '3px',
-                  background: 'rgba(0,0,0,0.03)'
+                  background: 'color-mix(in srgb, var(--bg-app) 3%, transparent)'
                 }}>
                   {displayLocalNum}
                 </td>
@@ -143,11 +143,11 @@ function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string
                   color: numColor,
                   borderRight: '1px solid var(--border-color)',
                   opacity: 0.45,
-                  fontSize: '11px',
+                  fontSize: 'var(--text-xs)',
                   verticalAlign: 'top',
                   paddingTop: '3px',
                   paddingBottom: '3px',
-                  background: 'rgba(0,0,0,0.03)'
+                  background: 'color-mix(in srgb, var(--bg-app) 3%, transparent)'
                 }}>
                   {displayDiskNum}
                 </td>
@@ -160,7 +160,7 @@ function UnifiedDiffViewer({ localContent, diskContent }: { localContent: string
                   verticalAlign: 'top',
                   paddingTop: '3px',
                   paddingBottom: '3px',
-                  fontSize: '13px'
+                  fontSize: 'var(--text-md)'
                 }}>
                   {sign}
                 </td>
@@ -339,7 +339,7 @@ export default function ProjectDiffModal({
           <button 
             className="btn-action" 
             onClick={() => showUnchanged ? setShowUnchanged(false) : setShowUnchanged(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-sm)' }}
           >
             {showUnchanged ? <EyeOff size={14} /> : <Eye size={14} />}
             {showUnchanged ? 'Hide Unchanged Cells' : 'Show Unchanged Cells'}
@@ -376,13 +376,13 @@ export default function ProjectDiffModal({
           display: 'flex',
           gap: '12px',
           padding: '12px 16px',
-          background: 'rgba(245, 158, 11, 0.08)',
-          border: '1px solid rgba(245, 158, 11, 0.25)',
+          background: 'color-mix(in srgb, var(--warning) 8%, transparent)',
+          border: '1px solid color-mix(in srgb, var(--warning) 25%, transparent)',
           borderRadius: 'var(--border-radius-sm)',
           alignItems: 'flex-start'
         }}>
           <AlertTriangle size={18} style={{ color: 'var(--warning)', marginTop: '2px', flexShrink: 0 }} />
-          <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--text-main)' }}>
+          <div style={{ fontSize: 'var(--text-md)', lineHeight: 1.5, color: 'var(--text-main)' }}>
             <strong>Workspace Sync Alert:</strong> The project file was modified externally on disk. Compare the differences below. You can overwrite your current screen with the disk file, or reject the disk changes to keep your current view.
           </div>
         </div>
@@ -398,7 +398,7 @@ export default function ProjectDiffModal({
             borderRadius: 'var(--border-radius-sm)', 
             border: '1px solid var(--border-color)' 
           }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Project Name Changed
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -406,21 +406,21 @@ export default function ProjectDiffModal({
               <span style={{ 
                 textDecoration: 'line-through', 
                 color: 'var(--text-muted)', 
-                background: 'rgba(239, 68, 68, 0.1)', 
+                background: 'color-mix(in srgb, var(--danger) 10%, transparent)', 
                 padding: '2px 6px', 
-                borderRadius: '3px',
-                fontSize: '13px'
+                borderRadius: 'var(--border-radius-sm)',
+                fontSize: 'var(--text-md)'
               }}>
                 {localName}
               </span>
               <ArrowRight size={14} style={{ color: 'var(--text-muted)' }} />
               <span style={{ 
                 color: 'var(--success)', 
-                background: 'rgba(16, 185, 129, 0.1)', 
+                background: 'color-mix(in srgb, var(--success) 10%, transparent)', 
                 padding: '2px 8px', 
-                borderRadius: '3px',
+                borderRadius: 'var(--border-radius-sm)',
                 fontWeight: 600,
-                fontSize: '13px'
+                fontSize: 'var(--text-md)'
               }}>
                 {diskProject?.name}
               </span>
@@ -430,18 +430,18 @@ export default function ProjectDiffModal({
 
         {/* Cell Diffs Section */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Cell Differences ({cellDiffs.filter(d => d.type !== 'unchanged').length} changes)
           </span>
 
           {!hasChanges && (
-            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-surface-inset)', borderRadius: 'var(--border-radius-sm)', border: '1px solid var(--border-color)', fontStyle: 'italic', fontSize: '13px' }}>
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-surface-inset)', borderRadius: 'var(--border-radius-sm)', border: '1px solid var(--border-color)', fontStyle: 'italic', fontSize: 'var(--text-md)' }}>
               No visual differences detected between local workspace and file on disk.
             </div>
           )}
 
           {hasChanges && visibleDiffs.length === 0 && (
-            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-surface-inset)', borderRadius: 'var(--border-radius-sm)', border: '1px dashed var(--border-color)', fontStyle: 'italic', fontSize: '13px' }}>
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-surface-inset)', borderRadius: 'var(--border-radius-sm)', border: '1px dashed var(--border-color)', fontStyle: 'italic', fontSize: 'var(--text-md)' }}>
               All differences are in unchanged cells. Use the "Show Unchanged Cells" button to inspect.
             </div>
           )}
@@ -456,19 +456,19 @@ export default function ProjectDiffModal({
             let badgeText = 'Unchanged';
 
             if (diff.type === 'added') {
-              borderColor = 'rgba(16, 185, 129, 0.3)';
-              badgeBg = 'rgba(16, 185, 129, 0.1)';
-              badgeColor = '#34d399';
+              borderColor = 'color-mix(in srgb, var(--success) 30%, transparent)';
+              badgeBg = 'color-mix(in srgb, var(--success) 10%, transparent)';
+              badgeColor = 'var(--success)';
               badgeText = '+ Added on Disk';
             } else if (diff.type === 'deleted') {
-              borderColor = 'rgba(239, 68, 68, 0.3)';
-              badgeBg = 'rgba(239, 68, 68, 0.1)';
-              badgeColor = '#f87171';
+              borderColor = 'color-mix(in srgb, var(--danger) 30%, transparent)';
+              badgeBg = 'color-mix(in srgb, var(--danger) 10%, transparent)';
+              badgeColor = 'var(--danger)';
               badgeText = '- Deleted on Disk';
             } else if (diff.type === 'modified') {
-              borderColor = 'rgba(245, 158, 11, 0.3)';
-              badgeBg = 'rgba(245, 158, 11, 0.1)';
-              badgeColor = '#fbbf24';
+              borderColor = 'color-mix(in srgb, var(--warning) 30%, transparent)';
+              badgeBg = 'color-mix(in srgb, var(--warning) 10%, transparent)';
+              badgeColor = 'var(--warning)';
               badgeText = 'Modified';
             }
 
@@ -499,20 +499,20 @@ export default function ProjectDiffModal({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isExpanded ? <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} /> : <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />}
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
+                    <span style={{ fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--text-main)' }}>
                       Cell #{index + 1} ({diff.cellType.toUpperCase()})
                     </span>
                     {diff.name && (
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-hover)', padding: '1px 6px', borderRadius: '3px' }}>
+                      <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-hover)', padding: '1px 6px', borderRadius: 'var(--border-radius-sm)' }}>
                         {diff.name}
                       </span>
                     )}
                   </div>
                   <span style={{
-                    fontSize: '11px',
+                    fontSize: 'var(--text-xs)',
                     fontWeight: 600,
                     padding: '2px 8px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--border-radius-sm)',
                     background: badgeBg,
                     color: badgeColor
                   }}>
@@ -528,10 +528,10 @@ export default function ProjectDiffModal({
                       diskContent={diff.type === 'deleted' ? '' : (diff.diskContent || '')} 
                     />
                     {diff.type === 'modified' && diff.localName !== diff.diskName && (
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Cell Name: <span style={{ textDecoration: 'line-through', color: '#f87171' }}>"{diff.localName || ''}"</span>
+                      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: '4px' }}>
+                        Cell Name: <span style={{ textDecoration: 'line-through', color: 'var(--danger)' }}>"{diff.localName || ''}"</span>
                         <ArrowRight size={12} style={{ display: 'inline', margin: '0 6px', verticalAlign: 'middle' }} />
-                        <span style={{ color: '#34d399', fontWeight: 600 }}>"{diff.diskName || ''}"</span>
+                        <span style={{ color: 'var(--success)', fontWeight: 600 }}>"{diff.diskName || ''}"</span>
                       </div>
                     )}
                   </div>

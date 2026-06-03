@@ -45,23 +45,23 @@ const DatasetOverview: React.FC<DatasetOverviewProps> = ({
 
   return (
     <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', padding: 12 }}>
-      <h4 style={{ margin: '0 0 10px 0', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Dataset Overview</h4>
+      <h4 style={{ margin: '0 0 10px 0', fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Dataset Overview</h4>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
           <span style={{ color: 'var(--text-muted)' }}>Variables</span>
           <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{numCols}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
           <span style={{ color: 'var(--text-muted)' }}>Observations</span>
           <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatNumber(totalRows)}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
           <span style={{ color: 'var(--text-muted)' }}>Missing Cells</span>
           <span style={{ fontWeight: 600, color: totalNulls > 0 ? 'var(--danger)' : 'var(--text-main)' }}>
             {missingCellsPct.toFixed(1)}% ({formatNumber(totalNulls)})
           </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
           <span style={{ color: 'var(--text-muted)' }}>Duplicate Rows</span>
           <span style={{ fontWeight: 600, color: duplicateRows > 0 ? 'var(--warning)' : 'var(--text-main)' }}>
             {duplicatePct.toFixed(1)}% ({formatNumber(duplicateRows)})
@@ -93,9 +93,9 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ alerts, onAlertClick }) => {
         onClick={() => setCollapsed(prev => !prev)}
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--bg-surface-hover)', cursor: 'pointer', borderBottom: collapsed ? 'none' : '1px solid var(--border-color)' }}
       >
-        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span>Quality Alerts</span>
-          <span style={{ background: alerts.length > 0 ? 'var(--danger-light)' : 'var(--border-color)', color: alerts.length > 0 ? 'var(--danger)' : 'var(--text-muted)', fontSize: '10px', padding: '1px 6px', borderRadius: '10px', fontWeight: 700 }}>
+          <span style={{ background: alerts.length > 0 ? 'var(--danger-light)' : 'var(--border-color)', color: alerts.length > 0 ? 'var(--danger)' : 'var(--text-muted)', fontSize: 'var(--text-xs)', padding: '1px 6px', borderRadius: 'var(--border-radius-md)', fontWeight: 700 }}>
             {alerts.length}
           </span>
         </span>
@@ -112,13 +112,13 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ alerts, onAlertClick }) => {
               let badgeBg = 'var(--bg-surface-inset)';
               if (alert.severity === 'danger') {
                 badgeColor = 'var(--danger)';
-                badgeBg = 'rgba(239, 68, 68, 0.1)';
+                badgeBg = 'color-mix(in srgb, var(--danger) 10%, transparent)';
               } else if (alert.severity === 'warning') {
                 badgeColor = 'var(--warning)';
-                badgeBg = 'rgba(245, 158, 11, 0.1)';
+                badgeBg = 'color-mix(in srgb, var(--warning) 10%, transparent)';
               } else if (alert.severity === 'info') {
-                badgeColor = '#3b82f6';
-                badgeBg = 'rgba(59, 130, 246, 0.1)';
+                badgeColor = 'var(--border-focus)';
+                badgeBg = 'color-mix(in srgb, var(--border-focus) 10%, transparent)';
               }
 
               return (
@@ -130,9 +130,9 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ alerts, onAlertClick }) => {
                     flexDirection: 'column', 
                     gap: '4px', 
                     padding: '6px 8px', 
-                    borderRadius: '4px', 
+                    borderRadius: 'var(--border-radius-sm)', 
                     background: 'var(--bg-surface-inset)', 
-                    borderLeft: `3px solid ${alert.severity === 'danger' ? 'var(--danger)' : alert.severity === 'warning' ? 'var(--warning)' : '#3b82f6'}`,
+                    borderLeft: `3px solid ${alert.severity === 'danger' ? 'var(--danger)' : alert.severity === 'warning' ? 'var(--warning)' : 'var(--border-focus)'}`,
                     cursor: 'pointer',
                     transition: 'background 0.2s'
                   }}
@@ -140,18 +140,18 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ alerts, onAlertClick }) => {
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bg-surface-inset)'; }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 5px', borderRadius: '3px', background: badgeBg, color: badgeColor, textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, padding: '1px 5px', borderRadius: 'var(--border-radius-sm)', background: badgeBg, color: badgeColor, textTransform: 'uppercase' }}>
                       {alert.type.replace('_', ' ')}
                     </span>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-main)', lineHeight: '1.4' }}>
+                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-main)', lineHeight: '1.4' }}>
                     {alert.message}
                   </div>
                 </div>
               );
             })
           ) : (
-            <div style={{ color: 'var(--text-subtle)', fontSize: '11px', fontStyle: 'italic', padding: '8px 0', textAlign: 'center' }}>
+            <div style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)', fontStyle: 'italic', padding: '8px 0', textAlign: 'center' }}>
               No warnings detected!
             </div>
           )}
@@ -196,12 +196,12 @@ const NumericCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc }) 
   return (
     <div id={`var-card-${col}`} style={{ background: 'var(--bg-surface)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--border-color)', overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'all 0.2s' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--bg-surface-hover)', borderBottom: '1px solid var(--border-color)' }}>
-        <strong style={{ fontSize: 13, color: 'var(--text-main)' }}>{esc(col)}</strong>
-        <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6', fontWeight: 600, marginLeft: 'auto' }}>Numeric</span>
+        <strong style={{ fontSize: 'var(--text-md)', color: 'var(--text-main)' }}>{esc(col)}</strong>
+        <span style={{ fontSize: 'var(--text-xs)', padding: '2px 8px', borderRadius: 'var(--border-radius-sm)', background: 'color-mix(in srgb, var(--border-focus) 15%, transparent)', color: 'var(--border-focus)', fontWeight: 600, marginLeft: 'auto' }}>Numeric</span>
       </div>
       <div style={{ display: 'flex', gap: 16, padding: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 200px' }}>
-          <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
+          <table style={{ width: '100%', fontSize: 'var(--text-xs)', borderCollapse: 'collapse' }}>
             <tbody>
               <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '4px 0', color: 'var(--text-muted)', fontWeight: 600 }}>Nulls</td><td style={{ padding: '4px 0', textAlign: 'right', color: nulls > 0 ? 'var(--danger)' : 'inherit' }}>{nullPct} ({formatNumber(nulls)})</td></tr>
               <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '4px 0', color: 'var(--text-muted)', fontWeight: 600 }}>Distinct</td><td style={{ padding: '4px 0', textAlign: 'right' }}>{formatNumber(distinct)}</td></tr>
@@ -220,8 +220,8 @@ const NumericCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc }) 
               <svg width="100%" height="110" viewBox="0 0 280 110" style={{ overflow: 'visible' }}>
                 <defs>
                   <linearGradient id={`barGrad-${col}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#6366f1" />
-                    <stop offset="100%" stopColor="#4f46e5" />
+                    <stop offset="0%" stopColor="var(--border-focus)" />
+                    <stop offset="100%" stopColor="var(--border-focus)" />
                   </linearGradient>
                 </defs>
                 <line x1="0" y1="90" x2="280" y2="90" stroke="var(--border-color)" strokeWidth="1" />
@@ -251,7 +251,7 @@ const NumericCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc }) 
                   );
                 })}
               </svg>
-              <div style={{ height: '20px', fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '6px' }}>
+              <div style={{ height: '20px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', textAlign: 'center', marginTop: '6px' }}>
                 {hoveredBin ? (
                   <span>
                     Range: <strong>{hoveredBin.min.toFixed(2)} - {hoveredBin.max.toFixed(2)}</strong> | Count: <strong>{hoveredBin.count}</strong>
@@ -262,7 +262,7 @@ const NumericCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc }) 
               </div>
             </div>
           ) : (
-            <div style={{ color: 'var(--text-subtle)', fontSize: '11px', fontStyle: 'italic' }}>No histogram data</div>
+            <div style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)', fontStyle: 'italic' }}>No histogram data</div>
           )}
         </div>
       </div>
@@ -293,12 +293,12 @@ const CategoricalCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc
   return (
     <div id={`var-card-${col}`} style={{ background: 'var(--bg-surface)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--border-color)', overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'all 0.2s' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--bg-surface-hover)', borderBottom: '1px solid var(--border-color)' }}>
-        <strong style={{ fontSize: 13, color: 'var(--text-main)' }}>{esc(col)}</strong>
-        <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600, marginLeft: 'auto' }}>Categorical</span>
+        <strong style={{ fontSize: 'var(--text-md)', color: 'var(--text-main)' }}>{esc(col)}</strong>
+        <span style={{ fontSize: 'var(--text-xs)', padding: '2px 8px', borderRadius: 'var(--border-radius-sm)', background: 'color-mix(in srgb, var(--success) 15%, transparent)', color: 'var(--success)', fontWeight: 600, marginLeft: 'auto' }}>Categorical</span>
       </div>
       <div style={{ display: 'flex', gap: 16, padding: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 200px' }}>
-          <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
+          <table style={{ width: '100%', fontSize: 'var(--text-xs)', borderCollapse: 'collapse' }}>
             <tbody>
               <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '4px 0', color: 'var(--text-muted)', fontWeight: 600 }}>Nulls</td><td style={{ padding: '4px 0', textAlign: 'right', color: nulls > 0 ? 'var(--danger)' : 'inherit' }}>{nullPct} ({formatNumber(nulls)})</td></tr>
               <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '4px 0', color: 'var(--text-muted)', fontWeight: 600 }}>Distinct</td><td style={{ padding: '4px 0', textAlign: 'right' }}>{formatNumber(distinct)}</td></tr>
@@ -309,7 +309,7 @@ const CategoricalCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc
           </table>
         </div>
         <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '240px' }}>
-          <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Top 5 Distributions</div>
+          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Top 5 Distributions</div>
           {valueCounts.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {valueCounts.map((vc, index) => {
@@ -317,7 +317,7 @@ const CategoricalCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc
                 const pct = totalRows > 0 ? (vc.freq / totalRows) * 100 : 0;
                 return (
                   <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
                       <span style={{ color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }} title={valStr}>
                         {valStr}
                       </span>
@@ -325,15 +325,15 @@ const CategoricalCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc
                         {pct.toFixed(1)}% ({vc.freq})
                       </span>
                     </div>
-                    <div style={{ width: '100%', height: '6px', background: 'var(--bg-surface-inset)', borderRadius: '3px', overflow: 'hidden' }}>
-                      <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, #10b981, #059669)', borderRadius: '3px' }} />
+                    <div style={{ width: '100%', height: '6px', background: 'var(--bg-surface-inset)', borderRadius: 'var(--border-radius-sm)', overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, var(--success), var(--success-light))', borderRadius: 'var(--border-radius-sm)' }} />
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div style={{ color: 'var(--text-subtle)', fontSize: '11px', fontStyle: 'italic' }}>No value counts</div>
+            <div style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)', fontStyle: 'italic' }}>No value counts</div>
           )}
         </div>
       </div>
@@ -364,11 +364,11 @@ const DateCard: React.FC<VariableCardProps> = ({ col, row, totalRows, esc }) => 
   return (
     <div id={`var-card-${col}`} style={{ background: 'var(--bg-surface)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--border-color)', overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'all 0.2s' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--bg-surface-hover)', borderBottom: '1px solid var(--border-color)' }}>
-        <strong style={{ fontSize: 13, color: 'var(--text-main)' }}>{esc(col)}</strong>
-        <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: '4px', background: 'rgba(236, 72, 153, 0.15)', color: '#ec4899', fontWeight: 600, marginLeft: 'auto' }}>Date</span>
+        <strong style={{ fontSize: 'var(--text-md)', color: 'var(--text-main)' }}>{esc(col)}</strong>
+        <span style={{ fontSize: 'var(--text-xs)', padding: '2px 8px', borderRadius: 'var(--border-radius-sm)', background: 'color-mix(in srgb, var(--danger) 15%, transparent)', color: 'var(--danger)', fontWeight: 600, marginLeft: 'auto' }}>Date</span>
       </div>
       <div style={{ padding: 12 }}>
-        <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', fontSize: 'var(--text-xs)', borderCollapse: 'collapse' }}>
           <tbody>
             <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '6px 0', color: 'var(--text-muted)', fontWeight: 600, width: '30%' }}>Nulls</td><td style={{ padding: '6px 0', color: nulls > 0 ? 'var(--danger)' : 'inherit' }}>{nullPct} ({formatNumber(nulls)})</td></tr>
             <tr style={{ borderBottom: '1px solid var(--border-color)' }}><td style={{ padding: '6px 0', color: 'var(--text-muted)', fontWeight: 600 }}>Distinct</td><td style={{ padding: '6px 0' }}>{formatNumber(distinct)}</td></tr>

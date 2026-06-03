@@ -46,7 +46,7 @@ const SortMenu: React.FC<SortMenuProps> = ({
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-color)',
         boxShadow: 'var(--shadow-md)',
-        borderRadius: '6px',
+        borderRadius: 'var(--border-radius-sm)',
         minWidth: '160px',
         padding: '6px 0',
         top: `${top}px`,

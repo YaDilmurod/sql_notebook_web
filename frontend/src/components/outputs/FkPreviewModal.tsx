@@ -134,7 +134,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
                 alignItems: 'center',
                 padding: '4px',
                 margin: '0',
-                borderRadius: '4px',
+                borderRadius: 'var(--border-radius-sm)',
                 transition: 'background 0.2s',
                 verticalAlign: 'middle',
               }}

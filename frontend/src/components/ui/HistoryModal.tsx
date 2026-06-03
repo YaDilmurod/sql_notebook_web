@@ -48,12 +48,12 @@ const HistoryItem = React.memo(({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '11px',
+                fontSize: 'var(--text-xs)',
                 fontWeight: 600,
                 color: 'var(--success)',
                 background: 'var(--success-light)',
                 padding: '2px 8px',
-                borderRadius: '12px'
+                borderRadius: 'var(--border-radius-lg)'
               }}
             >
               <CheckCircle2 size={12} />
@@ -65,12 +65,12 @@ const HistoryItem = React.memo(({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '11px',
+                fontSize: 'var(--text-xs)',
                 fontWeight: 600,
                 color: 'var(--danger)',
                 background: 'var(--danger-light)',
                 padding: '2px 8px',
-                borderRadius: '12px'
+                borderRadius: 'var(--border-radius-lg)'
               }}
             >
               <AlertCircle size={12} />
@@ -79,13 +79,13 @@ const HistoryItem = React.memo(({
           )}
 
           {item.status === 'success' && (
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>
+            <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', fontWeight: 500 }}>
               {item.rowCount} row{item.rowCount !== 1 ? 's' : ''}
             </span>
           )}
         </div>
 
-        <span style={{ fontSize: '11px', color: 'var(--text-subtle)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-subtle)' }}>
           {formatDatetime(item.datetime)}
         </span>
       </div>
@@ -101,7 +101,7 @@ const HistoryItem = React.memo(({
             borderRadius: 'var(--border-radius-sm)',
             overflowX: 'auto',
             fontFamily: 'var(--font-mono)',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             color: 'var(--text-main)',
             whiteSpace: 'pre-wrap',
             maxHeight: '150px',
@@ -116,7 +116,7 @@ const HistoryItem = React.memo(({
         <div
           style={{
             color: 'var(--danger)',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             display: 'flex',
             alignItems: 'flex-start',
             gap: '6px',
@@ -141,7 +141,7 @@ const HistoryItem = React.memo(({
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             padding: '4px 8px',
             borderRadius: 'var(--border-radius-sm)',
             width: '80px', // Fixed width to prevent layout shift when changing from Copy -> Copied
@@ -160,7 +160,7 @@ const HistoryItem = React.memo(({
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             padding: '4px 8px',
             borderRadius: 'var(--border-radius-sm)'
           }}
@@ -319,7 +319,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
               color: 'var(--danger)',
               border: '1px solid var(--danger-light)',
               padding: '4px 8px',
-              fontSize: '12px',
+              fontSize: 'var(--text-sm)',
               borderRadius: 'var(--border-radius-sm)',
             }}
             title="Clear run history"
@@ -368,7 +368,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                 background: 'none',
                 border: 'none',
                 color: 'var(--text-main)',
-                fontSize: '13px',
+                fontSize: 'var(--text-md)',
                 outline: 'none',
                 width: '100%',
               }}
@@ -398,7 +398,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                   color: statusFilter === status ? 'var(--text-main)' : 'var(--text-muted)',
                   padding: '4px 12px',
                   borderRadius: 'calc(var(--border-radius-sm) - 2px)',
-                  fontSize: '12px',
+                  fontSize: 'var(--text-sm)',
                   cursor: 'pointer',
                   fontWeight: 500, // Keep constant font weight to avoid button layout shift when active
                   textTransform: 'capitalize',
@@ -410,7 +410,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
             ))}
           </div>
 
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: 'auto' }}>
+          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginLeft: 'auto' }}>
             {filteredHistory.length} of {history.length} runs
           </div>
         </div>
@@ -429,8 +429,8 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
             }}
           >
             <AlertCircle size={48} style={{ opacity: 0.2 }} />
-            <span style={{ fontSize: '14px', fontWeight: 500 }}>No execution history yet</span>
-            <span style={{ fontSize: '12px', opacity: 0.7 }}>Run SQL script cells inside the project to build history.</span>
+            <span style={{ fontSize: 'var(--text-base)', fontWeight: 500 }}>No execution history yet</span>
+            <span style={{ fontSize: 'var(--text-sm)', opacity: 0.7 }}>Run SQL script cells inside the project to build history.</span>
           </div>
         ) : filteredHistory.length === 0 ? (
           <div
@@ -445,8 +445,8 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
             }}
           >
             <Search size={48} style={{ opacity: 0.2 }} />
-            <span style={{ fontSize: '14px', fontWeight: 500 }}>No matching history records</span>
-            <span style={{ fontSize: '12px', opacity: 0.7 }}>Try adjusting your search query or filters.</span>
+            <span style={{ fontSize: 'var(--text-base)', fontWeight: 500 }}>No matching history records</span>
+            <span style={{ fontSize: 'var(--text-sm)', opacity: 0.7 }}>Try adjusting your search query or filters.</span>
           </div>
         ) : (
           <div
@@ -482,7 +482,7 @@ const HistoryModal: React.FC<HistoryModalProps> = ({
                   alignItems: 'center',
                   gap: '6px',
                   padding: '6px 12px',
-                  fontSize: '12px',
+                  fontSize: 'var(--text-sm)',
                   borderRadius: 'var(--border-radius-sm)',
                   fontWeight: 500,
                   alignSelf: 'center'

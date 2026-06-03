@@ -75,10 +75,10 @@ export const ToastItem: React.FC<ToastItemProps> = ({ toast, onClose }) => {
             <span className="toast-badge" style={{
               marginLeft: '8px',
               padding: '2px 6px',
-              fontSize: '11px',
+              fontSize: 'var(--text-xs)',
               fontWeight: 600,
-              backgroundColor: 'rgba(255, 255, 255, 0.15)',
-              borderRadius: '10px',
+              backgroundColor: 'color-mix(in srgb, var(--text-main) 15%, transparent)',
+              borderRadius: 'var(--border-radius-md)',
               color: 'var(--text-muted)',
               display: 'inline-block',
               verticalAlign: 'middle'

@@ -17,7 +17,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
   background: var(--bg-surface);
   color: var(--text-muted);
   cursor: pointer;
@@ -31,7 +31,7 @@
 }
 
 .erd-zoom-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-muted);
   margin-left: 4px;
@@ -79,7 +79,7 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
   transition: all 0.15s ease;
   flex-shrink: 0;
   margin-right: 4px;
@@ -114,7 +114,7 @@
 }
 
 .cell-collapse-summary {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-subtle);
   margin-left: 8px;
   overflow: hidden;
@@ -133,7 +133,7 @@
   align-items: center;
   gap: 6px;
   margin-left: 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-family: var(--font-sans);
   white-space: nowrap;
   min-height: 18px;
@@ -170,7 +170,7 @@
 .sql-status-text {
   color: var(--text-muted);
   font-weight: 500;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .sql-status-text strong {
@@ -193,7 +193,7 @@
   padding: 12px 16px;
   border-radius: var(--border-radius-sm);
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 500;
   transition: all 0.2s ease;
 }
@@ -238,7 +238,7 @@
 }
 
 .conn-status-meta {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -263,7 +263,7 @@
   background: var(--bg-surface);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 500;
   font-family: var(--font-sans);
   transition: all 0.2s ease;
@@ -297,7 +297,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--bg-app) 45%, transparent);
   backdrop-filter: blur(4px);
   animation: sqlnbModalFadeIn 0.2s ease;
 }
@@ -306,7 +306,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-lg);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--bg-app) 25%, transparent);
   max-width: 95vw;
   max-height: 90vh;
   display: flex;
@@ -336,7 +336,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text-main);
   flex: 1;
@@ -351,12 +351,12 @@
 
 .sqlnb-modal-subtitle {
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-muted);
   font-family: var(--font-mono);
   background: var(--bg-surface-inset);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-sm);
   border: 1px solid var(--border-color);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -376,7 +376,7 @@
   color: var(--text-muted);
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--border-radius-sm);
   cursor: pointer;
   display: flex;
   align-items: center;

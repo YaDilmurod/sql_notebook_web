@@ -485,7 +485,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--border-radius-sm)',
               padding: '10px 14px',
-              fontSize: '13px'
+              fontSize: 'var(--text-md)'
             }}>
               <div>
                 <span style={{ color: 'var(--text-muted)' }}>Connected User: </span>
@@ -517,7 +517,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
                   color: privTab === 'relation' ? 'var(--text-main)' : 'var(--text-muted)',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  fontSize: '13px',
+                  fontSize: 'var(--text-md)',
                   transition: 'all 0.2s'
                 }}
               >
@@ -533,7 +533,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
                   color: privTab === 'schema' ? 'var(--text-main)' : 'var(--text-muted)',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  fontSize: '13px',
+                  fontSize: 'var(--text-md)',
                   transition: 'all 0.2s'
                 }}
               >
@@ -564,7 +564,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
                 </div>
               ) : privTab === 'schema' ? (
                 /* Schema Privileges Table */
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 'var(--text-md)' }}>
                   <thead>
                     <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}>
                       <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)' }}>Schema Name</th>
@@ -597,7 +597,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               ) : (
                 /* Relation Privileges Table */
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 'var(--text-xs)', whiteSpace: 'nowrap' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)' }}>
                         <th style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-muted)' }}>Relation</th>
@@ -618,10 +618,10 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
                         );
                         if (filtered.length > 0) {
                           return filtered.map((r, idx) => {
-                            let typeColor = '#3b82f6'; // table
-                            if (r.relation_type === 'view') typeColor = '#a855f7';
-                            else if (r.relation_type === 'materialized_view') typeColor = '#6366f1';
-                            else if (r.relation_type === 'foreign_table') typeColor = '#f59e0b';
+                            let typeColor = 'var(--border-focus)'; // table
+                            if (r.relation_type === 'view') typeColor = 'var(--border-color)';
+                            else if (r.relation_type === 'materialized_view') typeColor = 'var(--border-focus)';
+                            else if (r.relation_type === 'foreign_table') typeColor = 'var(--warning)';
 
                             return (
                               <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)', background: idx % 2 === 0 ? 'transparent' : 'var(--bg-surface-inset)' }}>
@@ -630,9 +630,9 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
                                 </td>
                                 <td style={{ padding: '8px 12px' }}>
                                   <span style={{
-                                    fontSize: '10px',
+                                    fontSize: 'var(--text-xs)',
                                     padding: '2px 6px',
-                                    borderRadius: '4px',
+                                    borderRadius: 'var(--border-radius-sm)',
                                     background: `color-mix(in srgb, ${typeColor} 15%, transparent)`,
                                     color: typeColor,
                                     border: `1px solid color-mix(in srgb, ${typeColor} 30%, transparent)`,

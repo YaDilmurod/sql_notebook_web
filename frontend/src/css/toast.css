@@ -16,10 +16,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: #09090b; /* Very dark zinc black, completely distinct from var(--bg-app) and var(--bg-surface) */
+  background: var(--border-color); /* Very dark zinc black, completely distinct from var(--bg-app) and var(--bg-surface) */
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bg-app) 50%, transparent);
   padding: 12px 16px;
   overflow: hidden;
   pointer-events: auto;
@@ -43,7 +43,7 @@
 
 .toast-message {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.4;
   color: var(--text-main);
   word-break: break-word;
@@ -53,7 +53,7 @@
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 18px;
+  font-size: var(--text-xl);
   cursor: pointer;
   padding: 0;
   margin-top: -2px;

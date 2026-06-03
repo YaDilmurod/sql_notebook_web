@@ -493,7 +493,7 @@ const InformationCell: React.FC<InformationCellProps> = ({ cell, updateCell, isA
               background: 'var(--bg-surface)',
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--border-radius-md)',
-              boxShadow: 'var(--shadow-lg)',
+              boxShadow: 'var(--shadow-md)',
               padding: '4px',
               minWidth: '200px',
               display: 'flex',
@@ -524,11 +524,11 @@ const InformationCell: React.FC<InformationCellProps> = ({ cell, updateCell, isA
                   width: '100%'
                 }}
               >
-                <div style={{ fontWeight: 600, fontSize: '13px', display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-md)', display: 'flex', justifyContent: 'space-between', width: '100%' }}>
                   <span>{cmd.label}</span>
-                  <span style={{ fontSize: '10px', opacity: 0.6, fontFamily: 'var(--font-mono)' }}>{cmd.shortcut}</span>
+                  <span style={{ fontSize: 'var(--text-xs)', opacity: 0.6, fontFamily: 'var(--font-mono)' }}>{cmd.shortcut}</span>
                 </div>
-                <div style={{ fontSize: '11px', opacity: 0.7, color: 'var(--text-subtle)' }}>
+                <div style={{ fontSize: 'var(--text-xs)', opacity: 0.7, color: 'var(--text-subtle)' }}>
                   {cmd.description}
                 </div>
               </button>

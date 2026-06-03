@@ -82,10 +82,10 @@ const ProfilePopup: React.FC<ProfilePopupProps> = ({
 
     const { typeLabel, typeBg, typeColor } =
       type === 'numeric'
-        ? { typeLabel: 'Numeric', typeBg: 'rgba(56, 189, 248, 0.1)', typeColor: 'rgb(56, 189, 248)' }
+        ? { typeLabel: 'Numeric', typeBg: 'color-mix(in srgb, var(--border-focus) 10%, transparent)', typeColor: 'var(--border-focus)' }
         : type === 'date'
-        ? { typeLabel: 'Date', typeBg: 'rgba(52, 211, 153, 0.1)', typeColor: 'rgb(52, 211, 153)' }
-        : { typeLabel: 'Categorical', typeBg: 'rgba(167, 139, 250, 0.1)', typeColor: 'rgb(167, 139, 250)' };
+        ? { typeLabel: 'Date', typeBg: 'color-mix(in srgb, var(--success) 10%, transparent)', typeColor: 'var(--success)' }
+        : { typeLabel: 'Categorical', typeBg: 'color-mix(in srgb, var(--primary) 10%, transparent)', typeColor: 'var(--primary)' };
 
     const fmtNum = (v: unknown) => {
       if (v === null || v === undefined || v === '') return '—';
@@ -106,7 +106,7 @@ const ProfilePopup: React.FC<ProfilePopupProps> = ({
       renderRow(
         'Null %',
         <span>
-          {nullPct} <span style={{ color: 'var(--text-subtle)', fontSize: '11px' }}>({formatNumber(nulls)})</span>
+          {nullPct} <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)' }}>({formatNumber(nulls)})</span>
         </span>,
         nulls > 0
       )
@@ -150,7 +150,7 @@ const ProfilePopup: React.FC<ProfilePopupProps> = ({
           renderRow(
             'Top Freq',
             <span>
-              {formatNumber(topFreq)} <span style={{ color: 'var(--text-subtle)', fontSize: '11px' }}>({pct}%)</span>
+              {formatNumber(topFreq)} <span style={{ color: 'var(--text-subtle)', fontSize: 'var(--text-xs)' }}>({pct}%)</span>
             </span>
           )
         );
@@ -162,14 +162,14 @@ const ProfilePopup: React.FC<ProfilePopupProps> = ({
     return (
       <>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>
-          <strong style={{ fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }} title={colName}>
+          <strong style={{ fontSize: 'var(--text-md)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }} title={colName}>
             {colName}
           </strong>
-          <span style={{ fontSize: '10px', marginLeft: 'auto', padding: '2px 6px', borderRadius: '4px', background: typeBg, color: typeColor }}>
+          <span style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto', padding: '2px 6px', borderRadius: 'var(--border-radius-sm)', background: typeBg, color: typeColor }}>
             {typeLabel}
           </span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px 12px', fontSize: '12px', marginBottom: '8px', lineHeight: 1.4 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px 12px', fontSize: 'var(--text-sm)', marginBottom: '8px', lineHeight: 1.4 }}>
           {statsList}
         </div>
       </>
@@ -188,7 +188,7 @@ const ProfilePopup: React.FC<ProfilePopupProps> = ({
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-color)',
         boxShadow: 'var(--shadow-md)',
-        borderRadius: '6px',
+        borderRadius: 'var(--border-radius-sm)',
         minWidth: '280px',
         maxHeight: '350px',
         overflow: 'auto',

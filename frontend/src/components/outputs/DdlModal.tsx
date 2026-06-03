@@ -76,7 +76,7 @@ const DdlModal: React.FC<DdlModalProps> = ({
           : isHovered 
             ? 'var(--primary)' 
             : 'var(--border-color)',
-        borderRadius: '6px',
+        borderRadius: 'var(--border-radius-sm)',
         background: copied 
           ? 'transparent' 
           : isHovered 
@@ -88,7 +88,7 @@ const DdlModal: React.FC<DdlModalProps> = ({
             ? 'var(--text-main)'
             : 'var(--text-muted)',
         cursor: 'pointer',
-        fontSize: '12px',
+        fontSize: 'var(--text-sm)',
         fontWeight: 500,
         fontFamily: 'var(--font-sans)',
         transition: 'all 0.15s ease',
@@ -117,7 +117,7 @@ const DdlModal: React.FC<DdlModalProps> = ({
           {SPINNER_SVG} Loading DDL...
         </div>
       ) : error ? (
-        <div style={{ color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: '13px', padding: '12px' }}>
+        <div style={{ color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-md)', padding: '12px' }}>
           {error}
         </div>
       ) : ddl ? (
@@ -130,7 +130,7 @@ const DdlModal: React.FC<DdlModalProps> = ({
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--border-radius-md)',
               fontFamily: 'var(--font-mono)',
-              fontSize: '13px',
+              fontSize: 'var(--text-md)',
               lineHeight: '1.6',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',

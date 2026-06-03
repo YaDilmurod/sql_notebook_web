@@ -264,7 +264,7 @@ export function renderErd(
     externalToolbarContainer.innerHTML = toolbarHtml;
     container.innerHTML = `
       <style>
-        .erd-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--bg-body); cursor: grab; }
+        .erd-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--bg-app); cursor: grab; }
         .erd-viewport:active { cursor: grabbing; }
         .erd-canvas { position: absolute; transform-origin: 0 0; width: 0; height: 0; }
         .erd-lines-layer { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 1; }
@@ -272,7 +272,7 @@ export function renderErd(
           position: absolute;
           background: var(--erd-table-bg);
           border: 1px solid var(--erd-table-border);
-          border-radius: 6px;
+          border-radius: var(--border-radius-sm);
           box-shadow: var(--shadow-sm);
           display: flex;
           flex-direction: column;
@@ -291,12 +291,12 @@ export function renderErd(
           height: ${HEADER_HEIGHT}px;
           background: var(--erd-header-bg);
           border-bottom: 1px solid var(--erd-table-border);
-          border-radius: 5px 5px 0 0;
+          border-radius: var(--border-radius-sm) 5px 0 0;
           padding: 0 ${TABLE_PADDING_X}px;
           display: flex;
           align-items: center;
           font-weight: 700;
-          font-size: 13px;
+          font-size: var(--text-md);
           color: var(--erd-header-text);
           cursor: grab;
         }
@@ -306,7 +306,7 @@ export function renderErd(
           padding: 0 ${TABLE_PADDING_X}px;
           display: flex;
           align-items: center;
-          font-size: 11px;
+          font-size: var(--text-xs);
           color: var(--erd-col-text);
         }
         .erd-table-row:nth-child(even) {
@@ -317,26 +317,26 @@ export function renderErd(
           padding-left: 12px;
           color: var(--erd-type-text);
         }
-        .erd-badge-pk { color: #f59e0b; font-weight: 700; font-size: 10px; margin-right: 6px; width: 14px; }
-        .erd-badge-fk { color: #3b82f6; font-weight: 700; font-size: 10px; margin-right: 6px; width: 14px; }
+        .erd-badge-pk { color: var(--warning); font-weight: 700; font-size: var(--text-xs); margin-right: 6px; width: 14px; }
+        .erd-badge-fk { color: var(--border-focus); font-weight: 700; font-size: var(--text-xs); margin-right: 6px; width: 14px; }
         .erd-badge-none { width: 20px; }
         .erd-null-mark { color: var(--erd-null-text); margin-left: 4px; width: 8px; text-align: center; }
         
         /* Tooltip and Line Interactions */
         .erd-tooltip {
           position: absolute;
-          background: var(--bg-surface-inset, #1a1a1a);
-          color: var(--text-main, #fff);
+          background: var(--bg-surface-inset, var(--bg-app));
+          color: var(--text-main, var(--text-main));
           padding: 8px 12px;
-          border-radius: 6px;
-          font-size: 11px;
+          border-radius: var(--border-radius-sm);
+          font-size: var(--text-xs);
           font-family: var(--font-mono);
           pointer-events: none;
           z-index: 1000;
           opacity: 0;
           transition: opacity 0.15s;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-          border: 1px solid var(--border-color, #444);
+          box-shadow: 0 4px 12px color-mix(in srgb, var(--bg-app) 50%, transparent);
+          border: 1px solid var(--border-color, var(--border-color));
           white-space: nowrap;
           line-height: 1.6;
         }
@@ -348,7 +348,7 @@ export function renderErd(
           pointer-events: stroke;
         }
         .erd-fk-hitbox:hover + .erd-fk-visible {
-          stroke: var(--primary, #60a5fa);
+          stroke: var(--primary, var(--border-focus));
           stroke-width: 2.5;
           opacity: 1;
         }
@@ -358,7 +358,7 @@ export function renderErd(
   } else {
     container.innerHTML = `
       <style>
-        .erd-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--bg-body); cursor: grab; }
+        .erd-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--bg-app); cursor: grab; }
         .erd-viewport:active { cursor: grabbing; }
         .erd-canvas { position: absolute; transform-origin: 0 0; width: 0; height: 0; }
         .erd-lines-layer { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 1; }
@@ -366,7 +366,7 @@ export function renderErd(
           position: absolute;
           background: var(--erd-table-bg);
           border: 1px solid var(--erd-table-border);
-          border-radius: 6px;
+          border-radius: var(--border-radius-sm);
           box-shadow: var(--shadow-sm);
           display: flex;
           flex-direction: column;
@@ -385,12 +385,12 @@ export function renderErd(
           height: ${HEADER_HEIGHT}px;
           background: var(--erd-header-bg);
           border-bottom: 1px solid var(--erd-table-border);
-          border-radius: 5px 5px 0 0;
+          border-radius: var(--border-radius-sm) 5px 0 0;
           padding: 0 ${TABLE_PADDING_X}px;
           display: flex;
           align-items: center;
           font-weight: 700;
-          font-size: 13px;
+          font-size: var(--text-md);
           color: var(--erd-header-text);
           cursor: grab;
         }
@@ -400,7 +400,7 @@ export function renderErd(
           padding: 0 ${TABLE_PADDING_X}px;
           display: flex;
           align-items: center;
-          font-size: 11px;
+          font-size: var(--text-xs);
           color: var(--erd-col-text);
         }
         .erd-table-row:nth-child(even) {
@@ -411,26 +411,26 @@ export function renderErd(
           padding-left: 12px;
           color: var(--erd-type-text);
         }
-        .erd-badge-pk { color: #f59e0b; font-weight: 700; font-size: 10px; margin-right: 6px; width: 14px; }
-        .erd-badge-fk { color: #3b82f6; font-weight: 700; font-size: 10px; margin-right: 6px; width: 14px; }
+        .erd-badge-pk { color: var(--warning); font-weight: 700; font-size: var(--text-xs); margin-right: 6px; width: 14px; }
+        .erd-badge-fk { color: var(--border-focus); font-weight: 700; font-size: var(--text-xs); margin-right: 6px; width: 14px; }
         .erd-badge-none { width: 20px; }
         .erd-null-mark { color: var(--erd-null-text); margin-left: 4px; width: 8px; text-align: center; }
         
         /* Tooltip and Line Interactions */
         .erd-tooltip {
           position: absolute;
-          background: var(--bg-surface-inset, #1a1a1a);
-          color: var(--text-main, #fff);
+          background: var(--bg-surface-inset, var(--bg-app));
+          color: var(--text-main, var(--text-main));
           padding: 8px 12px;
-          border-radius: 6px;
-          font-size: 11px;
+          border-radius: var(--border-radius-sm);
+          font-size: var(--text-xs);
           font-family: var(--font-mono);
           pointer-events: none;
           z-index: 1000;
           opacity: 0;
           transition: opacity 0.15s;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-          border: 1px solid var(--border-color, #444);
+          box-shadow: 0 4px 12px color-mix(in srgb, var(--bg-app) 50%, transparent);
+          border: 1px solid var(--border-color, var(--border-color));
           white-space: nowrap;
           line-height: 1.6;
         }
@@ -442,7 +442,7 @@ export function renderErd(
           pointer-events: stroke;
         }
         .erd-fk-hitbox:hover + .erd-fk-visible {
-          stroke: var(--primary, #60a5fa);
+          stroke: var(--primary, var(--border-focus));
           stroke-width: 2.5;
           opacity: 1;
         }
@@ -654,10 +654,10 @@ export function renderErd(
       const tgtStr = target.getAttribute('data-tgt');
       tooltip.innerHTML = `
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="color:#3b82f6; font-weight:700;">FK</span> <span>${srcStr}</span>
+          <span style="color:var(--border-focus); font-weight:700;">FK</span> <span>${srcStr}</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="color:#f59e0b; font-weight:700;">PK</span> <span>${tgtStr}</span>
+          <span style="color:var(--warning); font-weight:700;">PK</span> <span>${tgtStr}</span>
         </div>
       `;
       const rect = viewport.getBoundingClientRect();

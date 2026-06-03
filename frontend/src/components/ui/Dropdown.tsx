@@ -141,7 +141,7 @@ const Dropdown = <T extends string | number>({
         }}
         onClick={() => !disabled && setIsOpen(!isOpen)}
       >
-        <span className="custom-select-value" style={{ marginRight: 8, fontSize: 13, userSelect: 'none' }}>
+        <span className="custom-select-value" style={{ marginRight: 8, fontSize: 'var(--text-md)', userSelect: 'none' }}>
           {displayLabel}
         </span>
         <span

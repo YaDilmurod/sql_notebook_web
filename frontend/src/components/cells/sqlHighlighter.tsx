@@ -47,21 +47,26 @@ export function highlightSql(code: string): React.ReactNode[] {
     let color = 'var(--text-main)';
     const value = match[0];
 
+    const commentColor = 'var(--text-muted)';
+    const stringColor = 'var(--success)';
+    const numberColor = 'var(--warning)';
+    const keywordColor = 'var(--primary)';
+
     if (match[1]) {
       // Block Comment
-      color = '#5c6370';
+      color = commentColor;
     } else if (match[2]) {
       // Line Comment
-      color = '#5c6370';
+      color = commentColor;
     } else if (match[3]) {
       // String
-      color = '#98c379';
+      color = stringColor;
     } else if (match[4]) {
       // Number
-      color = '#d19a66';
+      color = numberColor;
     } else if (match[5]) {
       // Keyword
-      color = '#c678dd';
+      color = keywordColor;
     }
 
     nodes.push(

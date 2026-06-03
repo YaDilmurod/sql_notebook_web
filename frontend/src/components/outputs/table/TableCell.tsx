@@ -79,7 +79,7 @@ const TableCell: React.FC<TableCellProps> = ({
     ? {
         position: 'sticky',
         zIndex: 1,
-        boxShadow: '2px 0 4px rgba(0,0,0,0.06)',
+        boxShadow: '2px 0 4px color-mix(in srgb, var(--bg-app) 6%, transparent)',
         left: leftOffset !== undefined ? `${leftOffset}px` : undefined,
       }
     : {};
@@ -122,7 +122,7 @@ const TableCell: React.FC<TableCellProps> = ({
         borderBottom: '1px solid var(--border-color)',
         borderRight: '1px solid var(--border-color)',
         fontFamily: 'var(--font-mono)',
-        fontSize: '13px',
+        fontSize: 'var(--text-md)',
         background: bg,
         color: 'var(--text-main)',
         position: 'relative',

@@ -524,7 +524,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
           background: 'var(--bg-surface-hover)',
           borderBottom: '1px solid var(--border-color)',
         }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-muted)' }}>
               <path d="M3 3h18v18H3z"/>
               <path d="M21 9H3M21 15H3M12 3v18"/>
@@ -540,7 +540,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
                 alignItems: 'center',
                 gap: '4px',
                 padding: '3px 8px',
-                fontSize: '11px',
+                fontSize: 'var(--text-xs)',
                 fontWeight: 500,
                 color: 'var(--text-muted)',
                 cursor: 'pointer'
@@ -621,7 +621,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
                         borderRight: '1px solid var(--border-color)',
                         background: bg,
                         color: 'var(--text-subtle)',
-                        fontSize: '11px',
+                        fontSize: 'var(--text-xs)',
                         textAlign: 'right',
                         userSelect: 'none',
                         width: '48px',
@@ -674,7 +674,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
             padding: '6px 12px',
             background: 'var(--bg-surface)',
             borderBottom: '1px solid var(--border-color)',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             color: 'var(--text-muted)',
             userSelect: 'none'
           }}>
@@ -682,7 +682,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
               onClick={() => setCurrentPage(0)}
               disabled={currentPage === 0}
               className="btn-action"
-              style={{ padding: '3px 8px', fontSize: '11px' }}
+              style={{ padding: '3px 8px', fontSize: 'var(--text-xs)' }}
               title="First Page"
             >
               « First
@@ -691,7 +691,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
               onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
               disabled={currentPage === 0}
               className="btn-action"
-              style={{ padding: '3px 8px', fontSize: '11px' }}
+              style={{ padding: '3px 8px', fontSize: 'var(--text-xs)' }}
               title="Previous Page"
             >
               ‹ Prev
@@ -703,7 +703,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
               onClick={() => setCurrentPage(prev => Math.min(Math.ceil(rows.length / pageSize) - 1, prev + 1))}
               disabled={currentPage >= Math.ceil(rows.length / pageSize) - 1}
               className="btn-action"
-              style={{ padding: '3px 8px', fontSize: '11px' }}
+              style={{ padding: '3px 8px', fontSize: 'var(--text-xs)' }}
               title="Next Page"
             >
               Next ›
@@ -712,7 +712,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
               onClick={() => setCurrentPage(Math.ceil(rows.length / pageSize) - 1)}
               disabled={currentPage >= Math.ceil(rows.length / pageSize) - 1}
               className="btn-action"
-              style={{ padding: '3px 8px', fontSize: '11px' }}
+              style={{ padding: '3px 8px', fontSize: 'var(--text-xs)' }}
               title="Last Page"
             >
               Last »
@@ -800,7 +800,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span>Expanded SQL Output</span>
               {resolvedTableInfo && (
-                <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-inset)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                <span style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-inset)', padding: '2px 8px', borderRadius: 'var(--border-radius-sm)', border: '1px solid var(--border-color)' }}>
                   {resolvedTableInfo.schema}.{resolvedTableInfo.table}
                 </span>
               )}

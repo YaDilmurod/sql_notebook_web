@@ -226,7 +226,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
                 name: ds.name,
                 type: 'pie',
                 radius: ['40%', '70%'],
-                itemStyle: { borderRadius: 5, borderColor: 'transparent', borderWidth: 2 },
+                itemStyle: { borderRadius: 'var(--border-radius-sm)', borderColor: 'transparent', borderWidth: 2 },
                 data: labelOrder.map((lbl, i) => ({ name: lbl, value: ds.data[i] }))
             }];
         }
@@ -259,7 +259,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
         className="chart_config_panel" 
         style={{ flex: '0 0 240px', background: 'var(--bg-surface-hover)', padding: 16, borderRight: '1px solid var(--border-color)' }}
       >
-        <h4 style={{ margin: '0 0 16px 0', fontSize: 14, fontWeight: 600, color: 'var(--text-main)' }}>Chart Settings</h4>
+        <h4 style={{ margin: '0 0 16px 0', fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-main)' }}>Chart Settings</h4>
         
         <div className="block-field">
           <label className="block-label">Source</label>
@@ -377,7 +377,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
               width: '100%', 
               marginTop: '16px', 
               padding: '8px 12px',
-              fontSize: '12px',
+              fontSize: 'var(--text-sm)',
               fontWeight: 500
             }}
             title="Recalculate and reload chart data"
@@ -407,13 +407,13 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
             position: 'absolute',
             top: 0, left: 0, right: 0, bottom: 0,
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(30, 30, 30, 0.7)',
+            background: 'color-mix(in srgb, var(--bg-surface) 70%, transparent)',
             zIndex: 10,
             color: 'var(--text-main)',
             gap: 12
           }}>
-            <Loader2 className="animate-spin" size={24} style={{ color: 'var(--primary-color)' }} />
-            <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Running aggregation query...</span>
+            <Loader2 className="animate-spin" size={24} style={{ color: 'var(--primary)' }} />
+            <span style={{ fontSize: 'var(--text-md)', color: 'var(--text-muted)' }}>Running aggregation query...</span>
           </div>
         )}
         
@@ -428,16 +428,16 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
             padding: 24,
             textAlign: 'center'
           }}>
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8, color: '#f87171' }}>Query Error</div>
+            <div style={{ fontSize: 'var(--text-base)', fontWeight: 600, marginBottom: 8, color: 'var(--danger)' }}>Query Error</div>
             <pre style={{
               background: 'var(--bg-surface-hover)',
               padding: 12,
-              borderRadius: 6,
+              borderRadius: 'var(--border-radius-sm)',
               border: '1px solid var(--border-color)',
               maxWidth: '90%',
               maxHeight: '70%',
               overflow: 'auto',
-              fontSize: 12,
+              fontSize: 'var(--text-sm)',
               fontFamily: 'monospace',
               color: 'var(--text-main)',
               textAlign: 'left',

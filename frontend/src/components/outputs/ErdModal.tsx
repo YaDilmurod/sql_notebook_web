@@ -137,7 +137,7 @@ const ErdModal: React.FC<ErdModalProps> = ({ tables, foreignKeys, loading, onClo
           <div ref={toolbarRef} className="erd-modal-toolbar-mount" />
           {showSchemaSelector && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px', userSelect: 'none' }}>Schema:</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', userSelect: 'none' }}>Schema:</span>
               <Dropdown
                 options={dropdownOptions}
                 value={selectedSchema}

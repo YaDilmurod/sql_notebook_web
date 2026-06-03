@@ -53,13 +53,13 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
         zIndex: 100000,
         backgroundColor: 'var(--bg-surface)',
         border: '1px solid var(--border-color)',
-        borderRadius: '4px',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+        borderRadius: 'var(--border-radius-sm)',
+        boxShadow: '0 4px 12px color-mix(in srgb, var(--bg-app) 50%, transparent)',
         maxHeight: '200px',
         overflowY: 'auto',
         minWidth: '200px',
         fontFamily: 'var(--font-mono)',
-        fontSize: '13px',
+        fontSize: 'var(--text-md)',
         ...style
       }}
     >
@@ -86,17 +86,17 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
           }}
         >
           <span style={{ 
-            fontSize: '9px', 
+            fontSize: 'var(--text-xs)', 
             textTransform: 'uppercase', 
             padding: '2px 4px', 
-            borderRadius: '3px',
-            backgroundColor: suggestion.kind === 'keyword' ? 'var(--accent-color)' : 
-                             suggestion.kind === 'table' ? '#4CAF50' : 
-                             suggestion.kind === 'view' ? '#2196F3' : 
-                             suggestion.kind === 'materialized_view' ? '#E91E63' : 
-                             suggestion.kind === 'type' ? '#9C27B0' : 
-                             suggestion.kind === 'schema' ? '#00BCD4' : '#FF9800',
-            color: '#fff',
+            borderRadius: 'var(--border-radius-sm)',
+            backgroundColor: suggestion.kind === 'keyword' ? 'var(--primary)' : 
+                             suggestion.kind === 'table' ? 'var(--success)' : 
+                             suggestion.kind === 'view' ? 'var(--primary)' : 
+                             suggestion.kind === 'materialized_view' ? 'var(--danger)' : 
+                             suggestion.kind === 'type' ? 'var(--primary)' : 
+                             suggestion.kind === 'schema' ? 'var(--primary)' : 'var(--warning)',
+            color: 'var(--text-main)',
             fontWeight: 600
           }}>
             {suggestion.kind === 'materialized_view' ? 'matview' : suggestion.kind}

@@ -118,7 +118,7 @@ const SummaryCell: React.FC<SummaryCellProps> = ({ cell, updateCell, cells, idx 
         className="chart_config_panel" 
         style={{ flex: '0 0 240px', background: 'var(--bg-surface-hover)', padding: 16, borderRight: '1px solid var(--border-color)' }}
       >
-        <h4 style={{ margin: '0 0 16px 0', fontSize: 14, fontWeight: 600, color: 'var(--text-main)' }}>Profile Settings</h4>
+        <h4 style={{ margin: '0 0 16px 0', fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-main)' }}>Profile Settings</h4>
         
         <div className="block-field">
           <label className="block-label">Source</label>
@@ -141,7 +141,7 @@ const SummaryCell: React.FC<SummaryCellProps> = ({ cell, updateCell, cells, idx 
             width: '100%', 
             marginTop: '16px', 
             padding: '8px 12px',
-            fontSize: '12px',
+            fontSize: 'var(--text-sm)',
             fontWeight: 500
           }}
           title="Recalculate profile stats for the selected dataset"

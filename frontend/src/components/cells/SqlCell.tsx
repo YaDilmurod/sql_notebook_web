@@ -545,7 +545,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
           borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)',
           display: 'flex', 
           position: 'relative', 
-          backgroundColor: '#1e1e1e' 
+          backgroundColor: 'var(--bg-app)' 
         }}
       >
         <div 
@@ -553,11 +553,11 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
           style={{
             padding: '12px 8px',
             fontFamily: 'var(--font-mono)',
-            fontSize: '14px',
+            fontSize: 'var(--text-base)',
             lineHeight: '1.5',
-            color: '#6e7681',
-            backgroundColor: '#1e1e1e',
-            borderRight: '1px solid #30363d',
+            color: 'var(--text-muted)',
+            backgroundColor: 'var(--bg-app)',
+            borderRight: '1px solid var(--border-color)',
             textAlign: 'right',
             userSelect: 'none',
             overflow: 'hidden',
@@ -583,7 +583,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
               height: '100%',
               padding: '12px 16px',
               fontFamily: 'var(--font-mono)',
-              fontSize: '14px',
+              fontSize: 'var(--text-base)',
               lineHeight: '1.5',
               letterSpacing: 'inherit',
               wordSpacing: 'inherit',
@@ -636,7 +636,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
               height: '100%',
               padding: '12px 16px',
               fontFamily: 'var(--font-mono)',
-              fontSize: '14px',
+              fontSize: 'var(--text-base)',
               lineHeight: '1.5',
               letterSpacing: 'inherit',
               wordSpacing: 'inherit',
@@ -694,7 +694,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         <div 
           onClick={handleErrorContainerClick}
           dangerouslySetInnerHTML={{ __html: formatErrorText(cell._outputData.error) }}
-          style={{ padding: 16, color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: 13, whiteSpace: 'pre-wrap' }}
+          style={{ padding: 16, color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-md)', whiteSpace: 'pre-wrap' }}
         />
       )}
       {fkPreview && (

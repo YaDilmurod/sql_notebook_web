@@ -172,8 +172,8 @@ const ProjectSelectorModal: React.FC<ProjectSelectorModalProps> = ({
                       }}
                       style={{
                         padding: '4px 10px',
-                        fontSize: '12px',
-                        borderRadius: '4px',
+                        fontSize: 'var(--text-sm)',
+                        borderRadius: 'var(--border-radius-sm)',
                         cursor: 'pointer',
                         marginLeft: '8px'
                       }}

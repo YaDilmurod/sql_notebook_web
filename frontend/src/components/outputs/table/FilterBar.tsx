@@ -352,11 +352,11 @@ const FilterBar: React.FC<FilterBarProps> = ({
             right: `${dropdownCoords.right}px`
           }}
         >
-          <div style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)', userSelect: 'none' }}>
+          <div style={{ padding: '6px 12px', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)', userSelect: 'none' }}>
             Filter History
           </div>
           {historyList.length === 0 ? (
-            <div style={{ padding: '8px 12px', fontSize: '12px', color: 'var(--text-muted)', userSelect: 'none' }}>
+            <div style={{ padding: '8px 12px', fontSize: 'var(--text-sm)', color: 'var(--text-muted)', userSelect: 'none' }}>
               No history yet.
             </div>
           ) : (
