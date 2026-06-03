@@ -209,10 +209,11 @@ function App() {
       const res = await apiClient.execute(queryToRun, cellName);
       
       if (res.error) {
+        const isCancelled = res.error.includes('canceling statement due to user request');
         updateCell(cellId, c => ({ 
           ...c, 
-          _outputData: res,
-          _lastStatus: { type: 'error', text: `Failed (${formatElapsed(res.elapsedMs)})` } 
+          _outputData: isCancelled ? { ...res, error: 'Query cancelled by user' } : res,
+          _lastStatus: { type: 'error', text: isCancelled ? `Cancelled (${formatElapsed(res.elapsedMs)})` : `Failed (${formatElapsed(res.elapsedMs)})` } 
         }));
         historyEntry = {
           id: crypto.randomUUID(),

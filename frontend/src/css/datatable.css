@@ -318,10 +318,10 @@
 .sqlnb-profile-popup td { padding:4px 8px; border-bottom:1px solid var(--border-color); color:var(--text-main); }
 .sqlnb-table-container th:hover .sqlnb-profile-btn { opacity:1 !important; }
 .sqlnb-profile-btn:hover { opacity:1 !important; color:var(--primary); }
-.sqlnb-agg-bar { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:6px 12px; font-size: var(--text-sm); color:var(--text-main); background:var(--bg-surface); border-top:1px solid var(--border-color); font-family:var(--font-sans); }
+.sqlnb-agg-bar { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:6px 12px; min-height:37px; box-sizing:border-box; font-size: var(--text-sm); color:var(--text-main); background:var(--bg-surface); border-top:1px solid var(--border-color); font-family:var(--font-sans); }
 .sqlnb-agg-item { display:flex; align-items:center; gap:4px; }
 .sqlnb-agg-label { color:var(--text-muted); font-weight:600; font-size: var(--text-xs); text-transform:uppercase; }
-.sqlnb-agg-value { font-weight:600; color:var(--text-main); font-variant-numeric:tabular-nums; }
+.sqlnb-agg-value { font-weight:600; color:var(--text-main); font-variant-numeric:tabular-nums; font-family:var(--font-mono); }
 .sqlnb-export-btn { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; font-size: var(--text-xs); font-weight:600; color:var(--text-muted); background:var(--bg-surface); border:1px solid var(--border-color); border-radius: var(--border-radius-sm); cursor:pointer; transition:all .15s; white-space:nowrap; }
 .sqlnb-export-btn:hover { background:var(--bg-surface-hover); border-color:var(--text-subtle); color:var(--text-main); }
 .sqlnb-select-all { cursor:pointer; opacity:0.4; transition:opacity .15s; }

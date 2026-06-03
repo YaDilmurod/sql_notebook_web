@@ -232,6 +232,18 @@ export const apiClient = {
     });
   },
 
+  async cancelQuery(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  },
+
   getSchemaCache(): SchemaTable[] | null {
     return cachedSchema;
   },

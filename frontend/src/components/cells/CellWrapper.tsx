@@ -11,8 +11,9 @@ import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { Edit2, Play, Loader2 } from 'lucide-react';
+import { Edit2, Play, Loader2, Square } from 'lucide-react';
 import { getQueryAtCursor } from './sqlParser';
+import { apiClient } from '../../api/client';
 
 interface CellWrapperProps {
   cell: CellData;
@@ -40,6 +41,8 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   }, [cells]);
   const [isRenameModalOpen, setIsRenameModalOpen] = React.useState(false);
   const [tempName, setTempName] = React.useState('');
+  const [isRunHovered, setIsRunHovered] = React.useState(false);
+  const [isLeftRunHovered, setIsLeftRunHovered] = React.useState(false);
   const meta = CELL_TYPES[cell.type] || { label: 'Unknown', badgeClass: '', needsConnection: false };
   const isSystemCell = cell.type === 'connection' || cell.type === 'schema';
   const disabled = !isConnected && meta.needsConnection;
@@ -172,28 +175,44 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
       <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', justifyContent: 'center' }}>
         {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
           <button
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation();
-              runSql();
+              if (cell._lastStatus?.type === 'running') {
+                try {
+                  await apiClient.cancelQuery();
+                } catch (err) {
+                  console.error('Failed to cancel query', err);
+                }
+              } else {
+                runSql();
+              }
             }}
-            title={cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data"}
+            title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--primary)',
+              color: cell._lastStatus?.type === 'running' 
+                ? (isLeftRunHovered ? 'var(--text-error)' : 'var(--text-muted)')
+                : 'var(--primary)',
               cursor: 'pointer',
               padding: '6px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 'var(--border-radius-sm)',
-              transition: 'background-color 0.2s',
+              transition: 'background-color 0.2s, color 0.2s',
             }}
-            onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--border-focus) 15%, transparent)'}
-            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            onMouseOver={(e) => {
+              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--border-focus) 15%, transparent)';
+              setIsLeftRunHovered(true);
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              setIsLeftRunHovered(false);
+            }}
           >
             {cell._lastStatus?.type === 'running' ? (
-              <Loader2 size={16} className="spin" />
+              isLeftRunHovered ? <Square size={16} fill="currentColor" /> : <Loader2 size={16} className="spin" />
             ) : (
               <Play size={16} fill="currentColor" />
             )}
@@ -239,15 +258,41 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
 
         {/* Run Button (placed after initial buttons on the left to avoid toast overlap) */}
         {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
-          <button 
-            className="btn-action btn-run-cell" 
-            onClick={runSql} 
-            title={cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data"} 
-            style={{ color: 'var(--primary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-            Run
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', marginLeft: '12px' }}>
+            <button 
+              className="btn-action btn-run-cell" 
+              onClick={async () => {
+                if (cell._lastStatus?.type === 'running') {
+                  try {
+                    await apiClient.cancelQuery();
+                  } catch (e) {
+                    console.error('Failed to cancel query', e);
+                  }
+                } else {
+                  runSql();
+                }
+              }}
+              onMouseEnter={() => setIsRunHovered(true)}
+              onMouseLeave={() => setIsRunHovered(false)}
+              title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
+              style={{ 
+                color: cell._lastStatus?.type === 'running' 
+                  ? (isRunHovered ? 'var(--text-error)' : 'var(--text-muted)')
+                  : 'var(--primary)', 
+                fontWeight: 600, 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '4px' 
+              }}
+            >
+              {cell._lastStatus?.type === 'running' ? (
+                isRunHovered ? <Square size={14} fill="currentColor" /> : <Loader2 size={14} className="spin" />
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              )}
+              {cell._lastStatus?.type === 'running' ? (isRunHovered ? 'Stop' : 'Running') : 'Run'}
+            </button>
+          </div>
         )}
 
         {/* Spacer & Status */}
