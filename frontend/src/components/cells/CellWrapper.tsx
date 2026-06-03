@@ -11,7 +11,7 @@ import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { Edit2 } from 'lucide-react';
+import { Edit2, Play, Loader2 } from 'lucide-react';
 import { getQueryAtCursor } from './sqlParser';
 
 interface CellWrapperProps {
@@ -168,11 +168,44 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   };
 
   return (
-    <div 
-      id={cell.id} 
-      className={`cell ${cell._collapsed ? 'collapsed' : ''} ${activeCellId === cell.id ? 'active' : ''}`}
-      onClick={() => setActiveCellId(cell.id)}
-    >
+    <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'flex-start', position: 'relative' }}>
+      <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', justifyContent: 'center' }}>
+        {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              runSql();
+            }}
+            title={cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data"}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--accent)',
+              cursor: 'pointer',
+              padding: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '4px',
+              transition: 'background-color 0.2s',
+            }}
+            onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'rgba(56, 139, 253, 0.15)'}
+            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+          >
+            {cell._lastStatus?.type === 'running' ? (
+              <Loader2 size={16} className="spin" />
+            ) : (
+              <Play size={16} fill="currentColor" />
+            )}
+          </button>
+        )}
+      </div>
+      <div 
+        id={cell.id} 
+        className={`cell ${cell._collapsed ? 'collapsed' : ''} ${activeCellId === cell.id ? 'active' : ''}`}
+        onClick={() => setActiveCellId(cell.id)}
+        style={{ flex: 1, minWidth: 0 }}
+      >
       <div className="cell-toolbar">
         {!isSystemCell && (
           <button 
@@ -308,6 +341,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           </div>
         </Modal>
       )}
+      </div>
     </div>
   );
 };
