@@ -76,6 +76,18 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     }
   }, [cell.id, cell.content]);
 
+  const matchesSuggestion = (label: string, query: string): boolean => {
+    const labelUpper = label.toUpperCase();
+    const queryUpper = query.toUpperCase();
+    if (labelUpper.startsWith(queryUpper)) return true;
+    const dotIndex = labelUpper.indexOf('.');
+    if (dotIndex !== -1) {
+      const tablePart = labelUpper.substring(dotIndex + 1);
+      if (tablePart.startsWith(queryUpper)) return true;
+    }
+    return false;
+  };
+
   const closeAutocomplete = () => {
     setShowAutocomplete(false);
     setSelectedIndex(0);
@@ -163,7 +175,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
                 if (t.schema) {
                   list.push({ label: t.schema, kind: 'schema' });
                 }
-                list.push({ label: t.name, kind: t.tableType || 'table' });
+                list.push({ label: t.schema ? `${t.schema}.${t.name}` : t.name, kind: t.tableType || 'table' });
               });
             }
             aliases.forEach(a => {
@@ -175,7 +187,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const unique = new Map<string, Suggestion>();
             list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
             const filteredSuggestions = Array.from(unique.values());
-            matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+            matched = filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)).slice(0, 50);
           } else {
             // Suggest everything: schemas, tables, columns, keywords, and all table aliases.
             // If the query references specific tables on disk, only suggest columns from those tables to keep list relevant.
@@ -196,7 +208,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
                 if (t.schema) {
                   list.push({ label: t.schema, kind: 'schema' });
                 }
-                list.push({ label: t.name, kind: t.tableType || 'table' });
+                list.push({ label: t.schema ? `${t.schema}.${t.name}` : t.name, kind: t.tableType || 'table' });
                 
                 const isReferenced = (() => {
                   if (!referencedTables.has(t.name.toUpperCase())) return false;
@@ -228,7 +240,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const unique = new Map<string, Suggestion>();
             list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
             const filteredSuggestions = Array.from(unique.values());
-            matched = filteredSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+            matched = filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)).slice(0, 50);
           }
         }
       }

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { CellData } from '../../types';
-import { ChevronUp, ChevronDown } from 'lucide-react';
 
 interface NavigatorPanelProps {
   cells: CellData[];
@@ -11,8 +10,6 @@ interface NavigatorPanelProps {
 const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, setActiveCellId }) => {
   const sqlCells = useMemo(() => cells.filter(c => c.type === 'sql'), [cells]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [hoveredUp, setHoveredUp] = useState(false);
-  const [hoveredDown, setHoveredDown] = useState(false);
   const [viewportCenterIdx, setViewportCenterIdx] = useState<number>(-1);
 
   const sqlCellsRef = React.useRef(sqlCells);
@@ -79,39 +76,6 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
     ? viewportCenterIdx 
     : (activeCellId ? sqlCells.findIndex(c => c.id === activeCellId) : -1);
 
-  const isUpDisabled = activeIdx <= 0;
-  const isDownDisabled = activeIdx === -1 || activeIdx >= sqlCells.length - 1;
-
-  const scrollRelative = (direction: -1 | 1) => {
-    const targetIdx = activeIdx + direction;
-    if (targetIdx >= 0 && targetIdx < sqlCells.length) {
-      scrollToCell(sqlCells[targetIdx].id);
-    }
-  };
-
-  const getButtonStyle = (isDisabled: boolean, isHovered: boolean) => ({
-    width: '32px',
-    height: '32px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: '8px',
-    background: isDisabled 
-      ? 'transparent' 
-      : (isHovered ? 'rgba(255, 255, 255, 0.08)' : 'transparent'),
-    border: isDisabled 
-      ? '1px solid rgba(255, 255, 255, 0.06)' 
-      : (isHovered ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.15)'),
-    color: isDisabled 
-      ? 'rgba(255, 255, 255, 0.25)' 
-      : (isHovered ? '#ffffff' : 'rgba(255, 255, 255, 0.85)'),
-    cursor: isDisabled ? 'default' : 'pointer',
-    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-    outline: 'none',
-    padding: 0,
-    margin: 0
-  });
-
   return (
     <div className="navigator-panel" style={{
       position: 'absolute',
@@ -131,17 +95,6 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
       boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.5)',
       zIndex: 100
     }}>
-      <button 
-        style={getButtonStyle(isUpDisabled, hoveredUp)}
-        onClick={() => !isUpDisabled && scrollRelative(-1)} 
-        onMouseEnter={() => setHoveredUp(true)}
-        onMouseLeave={() => setHoveredUp(false)}
-        title="Previous SQL Block"
-        disabled={isUpDisabled}
-      >
-        <ChevronUp size={16} />
-      </button>
-
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 0' }}>
         {sqlCells.map((cell, idx) => {
           const isHighlighted = idx === activeIdx;
@@ -215,17 +168,6 @@ const NavigatorPanel: React.FC<NavigatorPanelProps> = ({ cells, activeCellId, se
           );
         })}
       </div>
-
-      <button 
-        style={getButtonStyle(isDownDisabled, hoveredDown)}
-        onClick={() => !isDownDisabled && scrollRelative(1)} 
-        onMouseEnter={() => setHoveredDown(true)}
-        onMouseLeave={() => setHoveredDown(false)}
-        title="Next SQL Block"
-        disabled={isDownDisabled}
-      >
-        <ChevronDown size={16} />
-      </button>
     </div>
   );
 };

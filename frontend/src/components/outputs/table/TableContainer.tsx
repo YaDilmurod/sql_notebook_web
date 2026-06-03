@@ -14,6 +14,8 @@ import type { Suggestion } from '../../cells/AutocompleteDropdown';
 
 // Import maps from table-state to maintain selection/filtering across re-renders
 import { pinnedColumnsMap, activeFilters } from './table-state';
+import { Maximize2 } from 'lucide-react';
+import Modal from '../../ui/Modal';
 
 interface TableContainerProps {
   idx: number;
@@ -24,6 +26,7 @@ interface TableContainerProps {
   onFkClick?: (schema: string, table: string, column: string, value: string) => void;
   lastStatus?: CellStatus;
   tableName?: string;
+  isModal?: boolean;
 }
 
 function extractTableFromName(queryText?: string): { schema: string; table: string } | null {
@@ -62,8 +65,10 @@ const TableContainer: React.FC<TableContainerProps> = ({
   onProfile,
   onFkClick,
   lastStatus,
-  tableName
+  tableName,
+  isModal = false
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
   const { rows = [], fields = [], elapsedMs = 0, hasMore = false, currentSort, query } = data;
 
   const resolvedTableInfo = useMemo(() => {
@@ -593,9 +598,28 @@ const TableContainer: React.FC<TableContainerProps> = ({
             </svg>
             Data Grid
           </span>
-
+          {!isModal && (
+            <button
+              className="btn-action"
+              onClick={() => setIsExpanded(true)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 8px',
+                fontSize: '11px',
+                fontWeight: 500,
+                color: 'var(--text-muted)',
+                cursor: 'pointer'
+              }}
+              title="Expand Output to Fullscreen Modal"
+            >
+              <Maximize2 size={12} />
+              <span>Expand</span>
+            </button>
+          )}
         </div>
-        <div ref={gridRef} className="sqlnb-table-container" style={{ maxHeight: '400px', overflow: 'auto', background: 'var(--bg-surface)', overscrollBehavior: 'auto', flexShrink: 1 }}>
+        <div ref={gridRef} className="sqlnb-table-container" style={{ maxHeight: isModal ? 'calc(90vh - 200px)' : '400px', overflow: 'auto', background: 'var(--bg-surface)', overscrollBehavior: 'auto', flexShrink: 1 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', whiteSpace: 'nowrap' }}>
             <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', boxShadow: '0 1px 0 var(--border-color)', zIndex: 4 }}>
               <tr>
@@ -834,6 +858,39 @@ const TableContainer: React.FC<TableContainerProps> = ({
           left={profilePopup.left}
           position="fixed"
         />
+      )}
+
+      {isExpanded && (
+        <Modal
+          id={`expanded-table-${idx}`}
+          title={
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>Expanded SQL Output</span>
+              {resolvedTableInfo && (
+                <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-inset)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                  {resolvedTableInfo.schema}.{resolvedTableInfo.table}
+                </span>
+              )}
+            </div>
+          }
+          isOpen={isExpanded}
+          onClose={() => setIsExpanded(false)}
+          size="xl"
+        >
+          <div style={{ height: '100%', display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <TableContainer
+              idx={idx}
+              data={data}
+              onSort={onSort}
+              onFilter={onFilter}
+              onProfile={onProfile}
+              onFkClick={onFkClick}
+              lastStatus={lastStatus}
+              tableName={tableName}
+              isModal={true}
+            />
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -248,3 +248,139 @@ export const formatErrorText = (errorText: string): string => {
     return `${type} <span class="db-object-link" data-type="${resolvedType}" data-name="${cleanName}">${name}</span>`;
   });
 };
+
+export interface QueryBlock {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export function splitQueries(sql: string): QueryBlock[] {
+  const blocks: QueryBlock[] = [];
+  let currentStart = 0;
+  let inString = false;
+  let inDoubleQuote = false;
+  let inSingleLineComment = false;
+  let inMultiLineComment = false;
+
+  for (let i = 0; i < sql.length; i++) {
+    const char = sql[i];
+    const next = sql[i + 1] || '';
+
+    if (inSingleLineComment) {
+      if (char === '\n') {
+        inSingleLineComment = false;
+      }
+      continue;
+    }
+    if (inMultiLineComment) {
+      if (char === '*' && next === '/') {
+        inMultiLineComment = false;
+        i++;
+      }
+      continue;
+    }
+
+    if (inString) {
+      if (char === "'") {
+        if (next === "'") {
+          i++;
+        } else {
+          inString = false;
+        }
+      }
+      continue;
+    }
+    if (inDoubleQuote) {
+      if (char === '"') {
+        inDoubleQuote = false;
+      }
+      continue;
+    }
+
+    if (char === '-' && next === '-') {
+      inSingleLineComment = true;
+      i++;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      inMultiLineComment = true;
+      i++;
+      continue;
+    }
+
+    if (char === "'") {
+      inString = true;
+      continue;
+    }
+    if (char === '"') {
+      inDoubleQuote = true;
+      continue;
+    }
+
+    if (char === ';') {
+      const qText = sql.substring(currentStart, i + 1);
+      blocks.push({
+        text: qText,
+        start: currentStart,
+        end: i + 1
+      });
+      currentStart = i + 1;
+    }
+  }
+
+  if (currentStart < sql.length) {
+    const qText = sql.substring(currentStart);
+    blocks.push({
+      text: qText,
+      start: currentStart,
+      end: sql.length
+    });
+  }
+
+  return blocks;
+}
+
+export function hasSqlContent(text: string): boolean {
+  const clean = text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--.*$/gm, '')
+    .trim();
+  return clean.length > 0;
+}
+
+export function getQueryAtCursor(sql: string, cursorIndex: number): string {
+  if (!sql.trim()) return '';
+
+  const blocks = splitQueries(sql);
+  const activeBlocks = blocks.filter(b => hasSqlContent(b.text));
+
+  if (activeBlocks.length === 0) {
+    return sql;
+  }
+
+  // 1. Check if cursor is directly inside an active block
+  for (const block of activeBlocks) {
+    if (cursorIndex >= block.start && cursorIndex <= block.end) {
+      return block.text;
+    }
+  }
+
+  // 2. Find the closest active block
+  let closestBlock = activeBlocks[0];
+  let minDistance = Infinity;
+
+  for (const block of activeBlocks) {
+    const dist = Math.min(
+      Math.abs(block.start - cursorIndex),
+      Math.abs(block.end - cursorIndex)
+    );
+    if (dist < minDistance) {
+      minDistance = dist;
+      closestBlock = block;
+    }
+  }
+
+  return closestBlock.text;
+}
+

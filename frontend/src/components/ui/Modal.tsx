@@ -6,7 +6,7 @@ interface ModalProps {
   title: string | React.ReactNode;
   icon?: React.ReactNode;
   subtitle?: string | React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'full';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   isOpen: boolean;
   onClose: () => void;
   headerRight?: React.ReactNode;

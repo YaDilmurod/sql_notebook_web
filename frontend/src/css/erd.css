@@ -319,6 +319,7 @@
 .sqlnb-modal-sm  { width: 520px; }
 .sqlnb-modal-md  { width: 800px; }
 .sqlnb-modal-lg  { width: 1000px; }
+.sqlnb-modal-xl  { width: 90vw; height: 90vh; }
 .sqlnb-modal-full { width: 90vw; height: 80vh; }
 
 .sqlnb-modal-header {
@@ -394,6 +395,10 @@
   flex: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+[id^="sqlnb-modal-body-expanded-table"] {
+  padding: 0 !important;
 }
 
 .sqlnb-modal-footer {

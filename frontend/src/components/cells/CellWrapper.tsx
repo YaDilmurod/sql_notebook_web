@@ -12,6 +12,7 @@ import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
 import { Edit2 } from 'lucide-react';
+import { getQueryAtCursor } from './sqlParser';
 
 interface CellWrapperProps {
   cell: CellData;
@@ -95,8 +96,12 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
 
     let queryToRun = cell.content;
     const ta = document.getElementById(`sqlnb-textarea-${cell.id}`) as HTMLTextAreaElement;
-    if (ta && ta.selectionStart !== ta.selectionEnd) {
-      queryToRun = ta.value.substring(ta.selectionStart, ta.selectionEnd);
+    if (ta) {
+      if (ta.selectionStart !== ta.selectionEnd) {
+        queryToRun = ta.value.substring(ta.selectionStart, ta.selectionEnd);
+      } else {
+        queryToRun = getQueryAtCursor(ta.value, ta.selectionStart);
+      }
     }
 
     await executeCell(cell.id, queryToRun);
