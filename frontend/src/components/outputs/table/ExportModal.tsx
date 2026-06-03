@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../../ui/Modal';
+import Input from '../../ui/Input';
+import Dropdown from '../../ui/Dropdown';
 import { Download, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 
@@ -129,7 +131,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
         }
       }
 
-      const blob = new Blob(chunks as any, { type: contentType });
+      const blob = new Blob(chunks as BlobPart[], { type: contentType });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -144,12 +146,13 @@ const ExportModal: React.FC<ExportModalProps> = ({
       window.URL.revokeObjectURL(url);
 
       setSuccess(true);
-    } catch (err: any) {
-      if (err.name === 'AbortError') {
+    } catch (err: unknown) {
+      const errorObj = err as Error;
+      if (errorObj.name === 'AbortError') {
         setError('Export was cancelled by user.');
       } else {
         console.error('Export Error:', err);
-        setError(err.message || 'An error occurred during export.');
+        setError(errorObj.message || 'An error occurred during export.');
       }
     } finally {
       setIsExporting(false);
@@ -175,7 +178,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
       <form onSubmit={handleStartExport} style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '4px 0' }}>
         <div className="conn-modal-field">
           <label htmlFor={`export-filename-${id}`}>File Name</label>
-          <input
+          <Input
             id={`export-filename-${id}`}
             type="text"
             value={filename}
@@ -183,7 +186,6 @@ const ExportModal: React.FC<ExportModalProps> = ({
             disabled={isExporting || success}
             placeholder="export_name"
             required
-            className="sqlnb-input"
             style={{ width: '100%', boxSizing: 'border-box' }}
           />
         </div>
@@ -191,22 +193,21 @@ const ExportModal: React.FC<ExportModalProps> = ({
         <div className="conn-modal-row" style={{ display: 'flex', gap: '12px' }}>
           <div className="conn-modal-field" style={{ flex: 1 }}>
             <label htmlFor={`export-format-${id}`}>Format</label>
-            <select
-              id={`export-format-${id}`}
+            <Dropdown
               value={format}
-              onChange={(e) => setFormat(e.target.value as any)}
+              onChange={(val) => setFormat(val as 'csv' | 'xlsx' | 'parquet')}
               disabled={isExporting || success}
-              className="sqlnb-select"
-            >
-              <option value="csv">CSV (Comma-Separated)</option>
-              <option value="xlsx">Excel Spreadsheet (XLSX)</option>
-              <option value="parquet">Apache Parquet</option>
-            </select>
+              options={[
+                { value: 'csv', label: 'CSV (Comma-Separated)' },
+                { value: 'xlsx', label: 'Excel Spreadsheet (XLSX)' },
+                { value: 'parquet', label: 'Apache Parquet' }
+              ]}
+            />
           </div>
 
           <div className="conn-modal-field" style={{ flex: 1 }}>
             <label htmlFor={`export-batch-${id}`}>Batch Size</label>
-            <input
+            <Input
               id={`export-batch-${id}`}
               type="number"
               min={100}
@@ -215,7 +216,6 @@ const ExportModal: React.FC<ExportModalProps> = ({
               onChange={(e) => setBatchSize(Number(e.target.value))}
               disabled={isExporting || success}
               required
-              className="sqlnb-input"
               style={{ width: '100%', boxSizing: 'border-box' }}
             />
           </div>

@@ -27,17 +27,36 @@ export class ProjectStore {
     }
   }
 
-  private validateId(id: string): string {
+  private getFilename(id: string, name: string): string {
+    const safeName = (name || 'Untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
+    return `project_${safeName}_${id}.json`;
+  }
+
+  private validateId(id: string): void {
     // Only allow alphanumeric, hyphens, underscores
     if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
       throw new Error(`Invalid project ID: ${id}`);
     }
-    const filePath = path.join(this.projectsDir, `${id}.json`);
-    const resolved = path.resolve(filePath);
-    if (!resolved.startsWith(path.resolve(this.projectsDir))) {
-      throw new Error('Invalid project path');
+  }
+
+  private getProjectFilePath(id: string): string | null {
+    this.validateId(id);
+    const files = fs.readdirSync(this.projectsDir);
+    const file = files.find(f => f === `${id}.json` || f.endsWith(`_${id}.json`));
+    if (file) {
+      return path.join(this.projectsDir, file);
     }
-    return filePath;
+    return null;
+  }
+
+  private getHistoryFilePath(id: string): string | null {
+    this.validateId(id);
+    const files = fs.readdirSync(this.historyDir);
+    const file = files.find(f => f === `${id}.json` || f.endsWith(`_${id}.json`));
+    if (file) {
+      return path.join(this.historyDir, file);
+    }
+    return null;
   }
 
   public listProjects(): ProjectMetadata[] {
@@ -50,8 +69,11 @@ export class ProjectStore {
         const content = fs.readFileSync(fullPath, 'utf-8');
         const data = JSON.parse(content) as ProjectData;
         
+        const idMatch = file.match(/_([a-zA-Z0-9-]+)\.json$/);
+        const fallbackId = idMatch ? idMatch[1] : file.replace('.json', '');
+        
         projects.push({
-          id: data.id || file.replace('.json', ''),
+          id: data.id || fallbackId,
           name: data.name || 'Untitled Project',
           updatedAt: fs.statSync(fullPath).mtimeMs,
         });
@@ -64,8 +86,8 @@ export class ProjectStore {
   }
 
   public getProject(id: string): ProjectData | null {
-    const filePath = this.validateId(id);
-    if (!fs.existsSync(filePath)) return null;
+    const filePath = this.getProjectFilePath(id);
+    if (!filePath || !fs.existsSync(filePath)) return null;
 
     try {
       const content = fs.readFileSync(filePath, 'utf-8');
@@ -84,8 +106,8 @@ export class ProjectStore {
       }
 
       // Load history from the separate history directory
-      const historyPath = path.join(this.historyDir, `${id}.json`);
-      if (fs.existsSync(historyPath)) {
+      const historyPath = this.getHistoryFilePath(id);
+      if (historyPath && fs.existsSync(historyPath)) {
         try {
           const historyContent = fs.readFileSync(historyPath, 'utf-8');
           data.history = JSON.parse(historyContent);
@@ -96,7 +118,8 @@ export class ProjectStore {
       } else if (data.history && data.history.length > 0) {
         // Self-migration: Save history to separate file, and clean the main project file
         try {
-          fs.writeFileSync(historyPath, JSON.stringify(data.history, null, 2), 'utf-8');
+          const newHistoryPath = path.join(this.historyDir, this.getFilename(id, data.name));
+          fs.writeFileSync(newHistoryPath, JSON.stringify(data.history, null, 2), 'utf-8');
           
           const dataWithoutHistory = { ...data };
           delete dataWithoutHistory.history;
@@ -116,7 +139,22 @@ export class ProjectStore {
   }
 
   public saveProject(id: string, name: string, cells: any[], history?: any[]): ProjectData {
-    const filePath = this.validateId(id);
+    this.validateId(id);
+    
+    const newFileName = this.getFilename(id, name);
+    const newFilePath = path.join(this.projectsDir, newFileName);
+    const newHistoryPath = path.join(this.historyDir, newFileName);
+
+    // Check if old files exist and rename/delete them if they differ from the new ones
+    const oldFilePath = this.getProjectFilePath(id);
+    if (oldFilePath && oldFilePath !== newFilePath && fs.existsSync(oldFilePath)) {
+      fs.unlinkSync(oldFilePath);
+    }
+
+    const oldHistoryPath = this.getHistoryFilePath(id);
+    if (oldHistoryPath && oldHistoryPath !== newHistoryPath && fs.existsSync(oldHistoryPath)) {
+      fs.unlinkSync(oldHistoryPath);
+    }
     
     // Omit SQL execution outputs (_outputData) and reset "running" status to reduce JSON bloat
     const cleanedCells = cells.map(cell => {
@@ -139,13 +177,12 @@ export class ProjectStore {
     };
 
     // Save project without history
-    fs.writeFileSync(filePath, JSON.stringify(projectData, null, 2), 'utf-8');
+    fs.writeFileSync(newFilePath, JSON.stringify(projectData, null, 2), 'utf-8');
 
     // Save history separately
-    const historyPath = path.join(this.historyDir, `${id}.json`);
-    fs.writeFileSync(historyPath, JSON.stringify(history || [], null, 2), 'utf-8');
+    fs.writeFileSync(newHistoryPath, JSON.stringify(history || [], null, 2), 'utf-8');
     
-    projectData.updatedAt = fs.statSync(filePath).mtimeMs;
+    projectData.updatedAt = fs.statSync(newFilePath).mtimeMs;
     return {
       ...projectData,
       history: history || []
@@ -153,14 +190,15 @@ export class ProjectStore {
   }
 
   public deleteProject(id: string): boolean {
-    const filePath = this.validateId(id);
+    this.validateId(id);
     let deleted = false;
-    if (fs.existsSync(filePath)) {
+    const filePath = this.getProjectFilePath(id);
+    if (filePath && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
       deleted = true;
     }
-    const historyPath = path.join(this.historyDir, `${id}.json`);
-    if (fs.existsSync(historyPath)) {
+    const historyPath = this.getHistoryFilePath(id);
+    if (historyPath && fs.existsSync(historyPath)) {
       fs.unlinkSync(historyPath);
     }
     return deleted;
