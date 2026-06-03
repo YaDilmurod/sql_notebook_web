@@ -16,6 +16,7 @@ import type { Suggestion } from '../../cells/AutocompleteDropdown';
 import { pinnedColumnsMap, activeFilters } from './table-state';
 import { Maximize2 } from 'lucide-react';
 import Modal from '../../ui/Modal';
+import ExportModal from './ExportModal';
 
 interface TableContainerProps {
   idx: number;
@@ -495,40 +496,11 @@ const TableContainer: React.FC<TableContainerProps> = ({
     }
   }, [profilePopup, onProfile, idx]);
 
-  // --- 10. Data Exports XML/CSV Generator ---
-  const handleExport = useCallback((format: 'excel' | 'csv') => {
-    if (!query) return;
-    const cellName = tableName ? tableName.replace(/^["']|["']$/g, '').trim() : `export_${idx}`;
-
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `${apiClient.API_BASE}/export`;
-    form.style.display = 'none';
-
-    const addField = (name: string, value: string) => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    };
-
-    addField('query', query);
-    addField('format', format);
-    if (currentSort && currentSort.column && currentSort.direction) {
-      addField('sortColumn', currentSort.column);
-      addField('sortDirection', currentSort.direction);
-    }
-    const filter = activeFilters.get(idx);
-    if (filter) {
-      addField('filterExpr', filter);
-    }
-    addField('cellName', cellName);
-
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
-  }, [query, currentSort, idx, tableName]);
+  // --- 10. Data Exports Action ---
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const handleExport = useCallback(() => {
+    setIsExportModalOpen(true);
+  }, []);
 
   return (
     <div
@@ -852,6 +824,18 @@ const TableContainer: React.FC<TableContainerProps> = ({
             />
           </div>
         </Modal>
+      )}
+
+      {isExportModalOpen && (
+        <ExportModal
+          id={`export-modal-${idx}`}
+          isOpen={isExportModalOpen}
+          onClose={() => setIsExportModalOpen(false)}
+          query={query || ''}
+          currentSort={currentSort}
+          activeFilter={activeFilters.get(idx) || undefined}
+          defaultFilename={tableName ? tableName.replace(/^["']|["']$/g, '').trim() : `export_${idx}`}
+        />
       )}
     </div>
   );

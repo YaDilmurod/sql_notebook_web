@@ -10,6 +10,12 @@ import { connectionStore } from './services/connection-store';
 import { projectStore } from './services/project-store';
 import { cleanTrailingSemicolons } from './utils/sql-utils';
 import { stream } from 'hono/streaming';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import * as crypto from 'crypto';
+// @ts-ignore
+import parquet from '@dsnp/parquetjs';
 
 const app = new Hono();
 
@@ -699,6 +705,7 @@ app.post('/export', async (c) => {
   const sortDirection = body.sortDirection as string | undefined;
   const filterExpr = body.filterExpr as string | undefined;
   const cellName = body.cellName as string || 'export';
+  const batchSize = Number(body.batchSize) || 2000;
 
   const driver = globalDriver;
   if (!driver || !driver.isConnected()) {
@@ -728,8 +735,94 @@ app.post('/export', async (c) => {
   }
 
   const safeFilename = String(cellName).replace(/[^a-zA-Z0-9_-]/g, '_');
-  c.header('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.ms-excel');
-  c.header('Content-Disposition', `attachment; filename="${safeFilename}.${format === 'csv' ? 'csv' : 'xls'}"`);
+
+  if (format === 'parquet') {
+    const tempFilePath = path.join(os.tmpdir(), `export_${crypto.randomUUID()}.parquet`);
+    let writer: any = null;
+    try {
+      await driver.executeStream(finalQuery, batchSize, async (rows, fields) => {
+        if (!writer) {
+          const schemaFields: Record<string, any> = {};
+          fields.forEach((f) => {
+            let pType = 'UTF8';
+            const t = (f as any).dataTypeID;
+            if (t === 20 || t === 21 || t === 23 || t === 26) {
+              pType = 'INT64';
+            } else if (t === 700 || t === 701 || t === 1700) {
+              pType = 'DOUBLE';
+            } else if (t === 16) {
+              pType = 'BOOLEAN';
+            }
+            schemaFields[f.name] = { type: pType, optional: true };
+          });
+          const schema = new parquet.ParquetSchema(schemaFields);
+          writer = await parquet.ParquetWriter.openFile(schema, tempFilePath);
+        }
+
+        for (const row of rows) {
+          const formattedRow: Record<string, any> = {};
+          for (const f of fields) {
+            const val = row[f.name];
+            if (val === null || val === undefined) {
+              formattedRow[f.name] = undefined;
+            } else {
+              const t = (f as any).dataTypeID;
+              if (t === 20 || t === 21 || t === 23 || t === 26) {
+                const num = Number(val);
+                formattedRow[f.name] = isNaN(num) ? undefined : num;
+              } else if (t === 700 || t === 701 || t === 1700) {
+                const num = Number(val);
+                formattedRow[f.name] = isNaN(num) ? undefined : num;
+              } else if (t === 16) {
+                formattedRow[f.name] = val === true || val === 'true' || val === 1 || val === '1';
+              } else {
+                formattedRow[f.name] = String(val);
+              }
+            }
+          }
+          await writer.appendRow(formattedRow);
+        }
+      });
+
+      if (writer) {
+        await writer.close();
+      } else {
+        const schema = new parquet.ParquetSchema({});
+        writer = await parquet.ParquetWriter.openFile(schema, tempFilePath);
+        await writer.close();
+      }
+
+      c.header('Content-Type', 'application/octet-stream');
+      c.header('Content-Disposition', `attachment; filename="${safeFilename}.parquet"`);
+
+      return stream(c, async (stream) => {
+        try {
+          const fileStream = fs.createReadStream(tempFilePath);
+          for await (const chunk of fileStream) {
+            await stream.write(chunk);
+          }
+        } finally {
+          try {
+            await fs.promises.unlink(tempFilePath);
+          } catch (unlinkErr) {
+            console.error('Failed to delete temp parquet file:', unlinkErr);
+          }
+        }
+      });
+    } catch (err: any) {
+      console.error('Error during Parquet export:', err);
+      try {
+        await fs.promises.unlink(tempFilePath);
+      } catch {}
+      return c.text(`Export failed: ${err.message || err}`, 500);
+    }
+  }
+
+  // Handle CSV/Excel
+  const isExcel = format === 'excel' || format === 'xlsx';
+  const ext = format === 'csv' ? 'csv' : (format === 'xlsx' ? 'xlsx' : 'xls');
+  c.header('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  c.header('Content-Disposition', `attachment; filename="${safeFilename}.${ext}"`);
 
   return stream(c, async (stream) => {
     let headersWritten = false;
@@ -749,7 +842,7 @@ app.post('/export', async (c) => {
       return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     };
 
-    if (format === 'excel') {
+    if (format === 'excel' || format === 'xlsx') {
       let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
       xml += '<?mso-application progid="Excel.Sheet"?>\n';
       xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n';
@@ -759,8 +852,7 @@ app.post('/export', async (c) => {
     }
 
     try {
-      // Stream in batches of 2000 rows
-      await driver.executeStream(finalQuery, 2000, async (rows, fields) => {
+      await driver.executeStream(finalQuery, batchSize, async (rows, fields) => {
         if (!headersWritten) {
           headersList = fields.map(f => f.name);
           if (format === 'csv') {
@@ -803,7 +895,7 @@ app.post('/export', async (c) => {
         }
       });
 
-      if (format === 'excel') {
+      if (format === 'excel' || format === 'xlsx') {
         await stream.write('    </Table>\n  </Worksheet>\n</Workbook>');
       }
     } catch (err: any) {

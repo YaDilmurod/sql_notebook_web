@@ -9,6 +9,7 @@
     "update-patient-journey": "tsx src/scripts/update-patient-journey.ts"
   },
   "dependencies": {
+    "@dsnp/parquetjs": "^1.8.7",
     "@hono/node-server": "^1.19.14",
     "@types/better-sqlite3": "^7.6.13",
     "better-sqlite3": "^12.10.0",
