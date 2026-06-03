@@ -372,7 +372,7 @@ app.get('/db-privileges', async (c) => {
 
 
 app.post('/execute', async (c) => {
-  const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr, profile } = await c.req.json();
+  const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr, profile, profileColumn } = await c.req.json();
   if (!globalDriver || !globalDriver.isConnected()) {
     return c.json({ error: 'Not connected to a database. Use the connection block to connect first.' });
   }
@@ -418,7 +418,7 @@ app.post('/execute', async (c) => {
         }
         columnTypes[f.name] = typeStr as 'numeric' | 'date' | 'string';
       });
-      finalQuery = buildSummaryQuery(finalQuery, columnTypes);
+      finalQuery = buildSummaryQuery(finalQuery, columnTypes, profileColumn);
     }
     
     isExecuting = true;

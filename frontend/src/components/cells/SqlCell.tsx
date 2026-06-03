@@ -493,9 +493,18 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     }
   }, [updateCell]);
 
-  const handleProfileColumn = React.useCallback(async (filterExpr?: string) => {
+  const handleProfileColumn = React.useCallback(async (columnName: string, filterExpr?: string) => {
     const currentCell = cellRef.current;
-    const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, filterExpr, true);
+    const res = await apiClient.execute(
+      currentCell.content, 
+      currentCell.name || 'table', 
+      undefined, 
+      undefined, 
+      filterExpr, 
+      true,
+      undefined,
+      columnName
+    );
     if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
     return res.rows[0];

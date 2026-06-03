@@ -101,14 +101,16 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
     setFilterExpr(expr || undefined);
   };
 
-  const handleProfileColumn = React.useCallback(async () => {
+  const handleProfileColumn = React.useCallback(async (columnName: string) => {
     const res = await apiClient.execute(
       fkQuery, 
       'fk-preview', 
       sortColumn, 
       sortDirection, 
       filterExpr, 
-      true
+      true,
+      undefined,
+      columnName
     );
     if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');

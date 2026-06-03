@@ -207,13 +207,14 @@ export const apiClient = {
     sortDirection?: string, 
     filterExpr?: string, 
     profile?: boolean,
-    maxRows = 500
+    maxRows = 500,
+    profileColumn?: string
   ): Promise<ExecuteResult> {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile })
+        body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
       });
       const data = await res.json();
       if (data) {

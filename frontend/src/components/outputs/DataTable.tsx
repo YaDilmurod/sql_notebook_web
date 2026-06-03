@@ -8,7 +8,7 @@ interface DataTableProps {
   data: ExecuteResult;
   onSort?: (column: string, direction: string) => void;
   onFilter?: (expr: string) => void;
-  onProfile?: (filterExpr?: string) => Promise<Record<string, unknown>>;
+  onProfile?: (columnName: string, filterExpr?: string) => Promise<Record<string, unknown>>;
   onFkClick?: (schema: string, table: string, column: string, value: string) => void;
   lastStatus?: CellStatus;
   tableName?: string;

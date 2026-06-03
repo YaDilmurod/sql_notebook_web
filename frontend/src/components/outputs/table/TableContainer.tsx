@@ -22,7 +22,7 @@ interface TableContainerProps {
   data: ExecuteResult;
   onSort?: (column: string, direction: string) => void;
   onFilter?: (expr: string) => void;
-  onProfile?: (filterExpr?: string) => Promise<Record<string, unknown>>;
+  onProfile?: (columnName: string, filterExpr?: string) => Promise<Record<string, unknown>>;
   onFkClick?: (schema: string, table: string, column: string, value: string) => void;
   lastStatus?: CellStatus;
   tableName?: string;
@@ -464,7 +464,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
 
     if (onProfile) {
       try {
-        const stats = await onProfile(activeFilters.get(idx) || undefined);
+        const stats = await onProfile(col, activeFilters.get(idx) || undefined);
         setProfilePopup({
           colName: col,
           loading: false,

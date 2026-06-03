@@ -99,19 +99,24 @@ export class ProfilerQueryBuilder {
 
     public buildQuery(
         originalQuery: string,
-        columnTypes: Record<string, string>
+        columnTypes: Record<string, string>,
+        profileColumn?: string
     ): string {
         const cleanOriginal = cleanTrailingSemicolons(originalQuery);
         
         const selects: string[] = [
             `COUNT(*) AS "_sqlnb_total_rows"`,
-            `(SELECT COUNT(*) - COUNT(DISTINCT base_row::text) FROM _sqlnb_base base_row) AS "_sqlnb_duplicate_rows"`
+            profileColumn 
+                ? `0 AS "_sqlnb_duplicate_rows"`
+                : `(SELECT COUNT(*) - COUNT(DISTINCT base_row::text) FROM _sqlnb_base base_row) AS "_sqlnb_duplicate_rows"`
         ];
         const topCTEs: string[] = [];
         const topJoinSelects: string[] = [];
         let cteIndex = 0;
 
         for (const [col, type] of Object.entries(columnTypes)) {
+            if (profileColumn && col !== profileColumn) continue;
+
             // Escape double quotes in column names to prevent SQL injection/breakage
             const safeCol = col.replace(/"/g, '""');
             const qCol = `"${safeCol}"`;

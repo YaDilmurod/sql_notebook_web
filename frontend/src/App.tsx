@@ -252,7 +252,12 @@ function App() {
 
         // Refresh schema if query was schema-modifying
         const cmd = res.command ? res.command.toUpperCase() : '';
-        if (cmd.startsWith('CREATE') || cmd.startsWith('DROP') || cmd.startsWith('ALTER')) {
+        const isSchemaModifying = 
+          cmd.startsWith('CREATE') || 
+          cmd.startsWith('DROP') || 
+          cmd.startsWith('ALTER') ||
+          /\b(CREATE|DROP|ALTER|REFRESH)\s+MATERIALIZED\s+VIEW\b/i.test(queryToRun);
+        if (isSchemaModifying) {
           fetchSchema();
         }
       }
@@ -400,10 +405,19 @@ function App() {
     return () => document.removeEventListener('mousedown', handleMouseDown);
   }, []);
 
-  const handleProfilePreviewColumn = useCallback(async (filterExpr?: string) => {
+  const handleProfilePreviewColumn = useCallback(async (columnName: string, filterExpr?: string) => {
     if (!previewTable) throw new Error('No preview table active');
     const safeTable = getSafeQualifiedName(previewTable.name);
-    const res = await apiClient.execute(`SELECT * FROM ${safeTable} LIMIT 100;`, 'preview', undefined, undefined, filterExpr, true);
+    const res = await apiClient.execute(
+      `SELECT * FROM ${safeTable} LIMIT 100;`, 
+      'preview', 
+      undefined, 
+      undefined, 
+      filterExpr, 
+      true,
+      undefined,
+      columnName
+    );
     if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
     return res.rows[0];
