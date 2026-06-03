@@ -698,7 +698,13 @@ app.post('/chart-aggregate', async (c) => {
 });
 
 app.post('/export', async (c) => {
-  const body = await c.req.parseBody();
+  const contentType = c.req.header('content-type') || '';
+  let body: any = {};
+  if (contentType.includes('application/json')) {
+    body = await c.req.json();
+  } else {
+    body = await c.req.parseBody();
+  }
   const query = body.query as string;
   const format = body.format as string;
   const sortColumn = body.sortColumn as string | undefined;
