@@ -57,4 +57,13 @@ export interface IDatabaseDriver {
    * Returns rows without cursor wrapping or LIMIT protection.
    */
   executeRaw(query: string): Promise<{ rows: Record<string, any>[]; fields?: { name: string }[] }>;
+
+  /**
+   * Stream results in batches using server-side cursors.
+   */
+  executeStream(
+    query: string,
+    batchSize: number,
+    onBatch: (rows: Record<string, any>[], fields: { name: string }[]) => Promise<void>
+  ): Promise<void>;
 }

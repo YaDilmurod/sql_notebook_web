@@ -497,77 +497,38 @@ const TableContainer: React.FC<TableContainerProps> = ({
 
   // --- 10. Data Exports XML/CSV Generator ---
   const handleExport = useCallback((format: 'excel' | 'csv') => {
-    if (!rows || rows.length === 0) return;
-    const cellName = `export_${idx}`;
+    if (!query) return;
+    const cellName = tableName ? tableName.replace(/^["']|["']$/g, '').trim() : `export_${idx}`;
 
-    if (format === 'csv') {
-      const escCsv = (val: unknown): string => {
-        if (val === null || val === undefined) return '';
-        const str = String(val);
-        if (str.includes(',') || str.includes('\n') || str.includes('"')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `${apiClient.API_BASE}/export`;
+    form.style.display = 'none';
 
-      const csvLines = [headers.join(',')];
-      for (const row of rows) {
-        csvLines.push(headers.map((h) => escCsv(row[h])).join(','));
-      }
-      const csv = csvLines.join('\n');
-      
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${cellName}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else if (format === 'excel') {
-      const escXml = (v: unknown): string => {
-        if (v === null || v === undefined) return '';
-        return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      };
-      
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<?mso-application progid="Excel.Sheet"?>\n';
-      xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n';
-      xml += '  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n';
-      xml += `<Worksheet ss:Name="${escXml(cellName)}">\n<Table>\n`;
-      
-      // Header row
-      xml += '<Row>\n';
-      for (const h of headers) {
-        xml += `  <Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>\n`;
-      }
-      xml += '</Row>\n';
-      
-      // Data rows
-      for (const row of rows) {
-        xml += '<Row>\n';
-        for (const h of headers) {
-          const val = row[h];
-          if (val === null || val === undefined) {
-            xml += '  <Cell><Data ss:Type="String"></Data></Cell>\n';
-          } else if (typeof val === 'number') {
-            xml += `  <Cell><Data ss:Type="Number">${val}</Data></Cell>\n`;
-          } else {
-            xml += `  <Cell><Data ss:Type="String">${escXml(val)}</Data></Cell>\n`;
-          }
-        }
-        xml += '</Row>\n';
-      }
-      xml += '</Table>\n</Worksheet>\n</Workbook>';
+    const addField = (name: string, value: string) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    };
 
-      const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${cellName}.xls`;
-      a.click();
-      URL.revokeObjectURL(url);
+    addField('query', query);
+    addField('format', format);
+    if (currentSort && currentSort.column && currentSort.direction) {
+      addField('sortColumn', currentSort.column);
+      addField('sortDirection', currentSort.direction);
     }
-  }, [idx, headers, rows]);
+    const filter = activeFilters.get(idx);
+    if (filter) {
+      addField('filterExpr', filter);
+    }
+    addField('cellName', cellName);
+
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+  }, [query, currentSort, idx, tableName]);
 
   return (
     <div

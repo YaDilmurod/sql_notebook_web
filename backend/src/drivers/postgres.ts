@@ -209,9 +209,6 @@ export class PostgresDriver implements IDatabaseDriver {
     return first.done ? undefined : first.value;
   }
 
-  /**
-   * Execute a raw query directly on the pool (used for chart aggregation).
-   */
   async executeRaw(query: string): Promise<{ rows: Record<string, any>[]; fields?: { name: string }[] }> {
     if (!this._pool) throw new Error('Not connected');
     const client = await this._pool.connect();
@@ -223,6 +220,42 @@ export class PostgresDriver implements IDatabaseDriver {
         rows: sanitizeRows(result.rows || []),
         fields: (result.fields || []).map((f: any) => ({ name: f.name }))
       };
+    } finally {
+      if (pid) this._activePids.delete(pid);
+      client.release();
+    }
+  }
+
+  async executeStream(
+    query: string,
+    batchSize: number,
+    onBatch: (rows: Record<string, any>[], fields: { name: string }[]) => Promise<void>
+  ): Promise<void> {
+    if (!this._pool) throw new Error('Not connected');
+    const client = await this._pool.connect();
+    let pid: number | null = null;
+    try {
+      pid = await this._trackPid(client);
+      await client.query('BEGIN');
+      const cursorName = `_sqlnb_export_cursor`;
+      await client.query(`DECLARE ${cursorName} NO SCROLL CURSOR FOR ${query}`); // ignore-security
+      
+      let hasMore = true;
+      while (hasMore) {
+        const result = await client.query(`FETCH ${batchSize} FROM ${cursorName}`); // ignore-security
+        const rows = result.rows || [];
+        if (rows.length === 0) {
+          hasMore = false;
+        } else {
+          await onBatch(sanitizeRows(rows), (result.fields || []).map((f: any) => ({ name: f.name })));
+        }
+      }
+      
+      await client.query('CLOSE _sqlnb_export_cursor');
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch { }
+      throw err;
     } finally {
       if (pid) this._activePids.delete(pid);
       client.release();

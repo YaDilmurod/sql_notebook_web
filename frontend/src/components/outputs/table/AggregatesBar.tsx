@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { formatElapsed, formatNumber } from '../../ui-utils';
 import type { CellStatus } from '../../../types';
+import { Download, ChevronDown, FileText, FileSpreadsheet } from 'lucide-react';
 
 interface AggregatesBarProps {
   idx: number;
@@ -13,15 +14,6 @@ interface AggregatesBarProps {
   onExport: (format: 'excel' | 'csv') => void;
   lastStatus?: CellStatus;
 }
-
-const EXCEL_ICON = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-    <polyline points="14 2 14 8 20 8" />
-    <line x1="16" y1="13" x2="8" y2="13" />
-    <line x1="16" y1="17" x2="8" y2="17" />
-  </svg>
-);
 
 const AggregatesBar: React.FC<AggregatesBarProps> = ({
   idx,
@@ -36,6 +28,23 @@ const AggregatesBar: React.FC<AggregatesBarProps> = ({
 }) => {
   const rowCount = rows.length;
   const elapsed = formatElapsed(elapsedMs);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (menuRef.current && !menuRef.current.contains(target)) {
+        setShowExportMenu(false);
+      }
+    };
+    if (showExportMenu) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [showExportMenu]);
 
   const statusToRender: CellStatus = lastStatus || {
     type: 'success',
@@ -111,7 +120,7 @@ const AggregatesBar: React.FC<AggregatesBarProps> = ({
   }
 
   return (
-    <div className="sqlnb-agg-bar" style={{ display: 'flex' }}>
+    <div className="sqlnb-agg-bar" style={{ display: 'flex', overflow: 'visible' }}>
       {!hasSelection ? (
         <>
           <span className="sqlnb-agg-item">
@@ -126,17 +135,88 @@ const AggregatesBar: React.FC<AggregatesBarProps> = ({
               <span className="sql-status-text">{statusToRender.text}</span>
             </span>
           )}
-          <span style={{ display: 'flex', gap: '6px', marginLeft: 'auto' }}>
+          <span ref={menuRef} style={{ display: 'flex', marginLeft: 'auto', position: 'relative', overflow: 'visible' }}>
             <button
+              id={`sqlnb-export-btn-${idx}`}
               className="sqlnb-export-btn"
-              data-export-type="excel"
-              data-export-idx={idx}
-              title="Export"
-              style={{ padding: '4px 6px' }}
-              onClick={() => onExport('excel')}
+              onClick={() => setShowExportMenu(prev => !prev)}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', height: '24px', cursor: 'pointer' }}
             >
-              {EXCEL_ICON}
+              <Download size={12} />
+              <span>Export</span>
+              <ChevronDown size={10} />
             </button>
+            {showExportMenu && (
+              <div
+                className="sqlnb-export-dropdown"
+                style={{
+                  position: 'absolute',
+                  bottom: '100%',
+                  right: 0,
+                  marginBottom: '6px',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '6px',
+                  boxShadow: 'var(--shadow-md)',
+                  zIndex: 9999,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  padding: '4px 0',
+                  minWidth: '145px'
+                }}
+              >
+                <button
+                  onClick={() => {
+                    onExport('csv');
+                    setShowExportMenu(false);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '6px 12px',
+                    textAlign: 'left',
+                    fontSize: '11px',
+                    color: 'var(--text-main)',
+                    cursor: 'pointer',
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    transition: 'background 0.1s'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-surface-hover)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
+                >
+                  <FileText size={12} style={{ color: 'var(--text-muted)' }} />
+                  <span>Export to CSV</span>
+                </button>
+                <button
+                  onClick={() => {
+                    onExport('excel');
+                    setShowExportMenu(false);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '6px 12px',
+                    textAlign: 'left',
+                    fontSize: '11px',
+                    color: 'var(--text-main)',
+                    cursor: 'pointer',
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    transition: 'background 0.1s'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-surface-hover)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
+                >
+                  <FileSpreadsheet size={12} style={{ color: 'var(--text-muted)' }} />
+                  <span>Export to Excel</span>
+                </button>
+              </div>
+            )}
           </span>
         </>
       ) : (

@@ -9,6 +9,7 @@ import { buildSchemaQuery, parseSchemaRows, buildConstraintQuery, parseConstrain
 import { connectionStore } from './services/connection-store';
 import { projectStore } from './services/project-store';
 import { cleanTrailingSemicolons } from './utils/sql-utils';
+import { stream } from 'hono/streaming';
 
 const app = new Hono();
 
@@ -688,6 +689,132 @@ app.post('/chart-aggregate', async (c) => {
   } catch (err: any) {
     return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start });
   }
+});
+
+app.post('/export', async (c) => {
+  const body = await c.req.parseBody();
+  const query = body.query as string;
+  const format = body.format as string;
+  const sortColumn = body.sortColumn as string | undefined;
+  const sortDirection = body.sortDirection as string | undefined;
+  const filterExpr = body.filterExpr as string | undefined;
+  const cellName = body.cellName as string || 'export';
+
+  const driver = globalDriver;
+  if (!driver || !driver.isConnected()) {
+    return c.text('Not connected to a database. Use the connection block to connect first.', 400);
+  }
+
+  const cleanQuery = cleanTrailingSemicolons(query);
+  const withoutComments = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
+  const isSelect = /^(SELECT|WITH|VALUES|TABLE|\()/i.test(withoutComments);
+
+  if (!isSelect) {
+    return c.text('Only SELECT queries can be exported.', 400);
+  }
+
+  let finalQuery = cleanQuery;
+  if (sortColumn || filterExpr) {
+    let wrapper = `SELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_wrapped`;
+    if (filterExpr) {
+      wrapper += `\nWHERE ${filterExpr}`;
+    }
+    if (sortColumn) {
+      const safeSortCol = sortColumn.replace(/"/g, '""');
+      const safeSortDir = String(sortDirection).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+      wrapper += `\nORDER BY "${safeSortCol}" ${safeSortDir} NULLS LAST`;
+    }
+    finalQuery = wrapper;
+  }
+
+  const safeFilename = String(cellName).replace(/[^a-zA-Z0-9_-]/g, '_');
+  c.header('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.ms-excel');
+  c.header('Content-Disposition', `attachment; filename="${safeFilename}.${format === 'csv' ? 'csv' : 'xls'}"`);
+
+  return stream(c, async (stream) => {
+    let headersWritten = false;
+    let headersList: string[] = [];
+
+    const escCsv = (val: unknown): string => {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (str.includes(',') || str.includes('\n') || str.includes('"')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const escXml = (v: unknown): string => {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+
+    if (format === 'excel') {
+      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+      xml += '<?mso-application progid="Excel.Sheet"?>\n';
+      xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n';
+      xml += '  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n';
+      xml += `  <Worksheet ss:Name="Sheet1">\n    <Table>\n`;
+      await stream.write(xml);
+    }
+
+    try {
+      // Stream in batches of 2000 rows
+      await driver.executeStream(finalQuery, 2000, async (rows, fields) => {
+        if (!headersWritten) {
+          headersList = fields.map(f => f.name);
+          if (format === 'csv') {
+            const headerRow = headersList.map(h => escCsv(h)).join(',') + '\n';
+            await stream.write(headerRow);
+          } else {
+            let headerRow = '      <Row>\n';
+            for (const h of headersList) {
+              headerRow += `        <Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>\n`;
+            }
+            headerRow += '      </Row>\n';
+            await stream.write(headerRow);
+          }
+          headersWritten = true;
+        }
+
+        if (format === 'csv') {
+          let chunk = '';
+          for (const row of rows) {
+            chunk += headersList.map(h => escCsv(row[h])).join(',') + '\n';
+          }
+          await stream.write(chunk);
+        } else {
+          let chunk = '';
+          for (const row of rows) {
+            chunk += '      <Row>\n';
+            for (const h of headersList) {
+              const val = row[h];
+              if (val === null || val === undefined) {
+                chunk += '        <Cell><Data ss:Type="String"></Data></Cell>\n';
+              } else if (typeof val === 'number') {
+                chunk += `        <Cell><Data ss:Type="Number">${val}</Data></Cell>\n`;
+              } else {
+                chunk += `        <Cell><Data ss:Type="String">${escXml(val)}</Data></Cell>\n`;
+              }
+            }
+            chunk += '      </Row>\n';
+          }
+          await stream.write(chunk);
+        }
+      });
+
+      if (format === 'excel') {
+        await stream.write('    </Table>\n  </Worksheet>\n</Workbook>');
+      }
+    } catch (err: any) {
+      console.error('Error during streaming export:', err);
+      if (format === 'csv') {
+        await stream.write(`\nERROR: Export interrupted: ${err.message || err}\n`);
+      } else {
+        await stream.write(`\n<!-- ERROR: Export interrupted: ${escXml(err.message || err)} -->\n    </Table>\n  </Worksheet>\n</Workbook>`);
+      }
+    }
+  });
 });
 
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3003;
