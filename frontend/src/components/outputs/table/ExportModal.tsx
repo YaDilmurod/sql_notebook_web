@@ -196,19 +196,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
               value={format}
               onChange={(e) => setFormat(e.target.value as any)}
               disabled={isExporting || success}
-              style={{
-                padding: '9px 12px',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--border-radius-sm)',
-                fontFamily: 'var(--font-sans)',
-                fontSize: '13px',
-                color: 'var(--text-main)',
-                background: 'var(--bg-surface)',
-                outline: 'none',
-                cursor: 'pointer',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
+              className="sqlnb-select"
             >
               <option value="csv">CSV (Comma-Separated)</option>
               <option value="xlsx">Excel Spreadsheet (XLSX)</option>
@@ -238,10 +226,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
           <div
             style={{
               padding: '12px',
-              borderRadius: '6px',
+              borderRadius: 'var(--border-radius-sm)',
               border: '1px solid var(--border-color)',
               background: 'var(--bg-surface-hover)',
-              fontSize: '12px',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
@@ -253,7 +240,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <Loader2 className="spin" size={16} style={{ color: 'var(--primary)' }} />
                 <div>
                   <span style={{ fontWeight: 600 }}>Streaming data from database...</span>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>
+                  <div style={{ color: 'var(--text-muted)', marginTop: '2px' }}>
                     Downloaded size: <strong>{formatBytes(bytesProcessed)}</strong>
                   </div>
                 </div>
@@ -265,7 +252,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <CheckCircle2 size={16} />
                 <div>
                   <span style={{ fontWeight: 600 }}>Export completed successfully!</span>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>
+                  <div style={{ color: 'var(--text-muted)', marginTop: '2px' }}>
                     Total file size: <strong>{formatBytes(bytesProcessed)}</strong>. File download triggered.
                   </div>
                 </div>
@@ -277,7 +264,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <AlertCircle size={16} style={{ marginTop: '2px', flexShrink: 0 }} />
                 <div>
                   <span style={{ fontWeight: 600 }}>Export failed</span>
-                  <div style={{ color: 'var(--text-main)', fontSize: '11px', marginTop: '2px', wordBreak: 'break-all' }}>
+                  <div style={{ color: 'var(--text-main)', marginTop: '2px', wordBreak: 'break-all' }}>
                     {error}
                   </div>
                 </div>
@@ -304,10 +291,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
               padding: '6px 12px',
               borderRadius: 'var(--border-radius-sm)',
               border: '1px solid var(--border-color)',
-              background: isExporting ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-surface)',
-              color: isExporting ? 'var(--danger, #ef4444)' : 'var(--text-main)',
+              background: isExporting ? 'var(--danger-light)' : 'var(--bg-surface)',
+              color: isExporting ? 'var(--danger)' : 'var(--text-muted)',
               cursor: 'pointer',
-              fontSize: '12px',
               fontWeight: 500
             }}
           >
@@ -317,15 +303,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
             <button
               type="submit"
               disabled={isExporting}
+              className="btn-primary"
               style={{
                 padding: '6px 12px',
-                borderRadius: 'var(--border-radius-sm)',
-                border: 'none',
-                background: isExporting ? 'var(--primary-light)' : 'var(--primary)',
-                color: 'white',
-                cursor: isExporting ? 'not-allowed' : 'pointer',
-                fontSize: '12px',
-                fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
