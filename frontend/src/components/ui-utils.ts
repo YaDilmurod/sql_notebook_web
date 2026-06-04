@@ -8,7 +8,7 @@ export function processingHtml(label: string): string {
 
 export function formatElapsed(ms: number | undefined | null): string {
   const safe = ms ?? 0;
-  return safe < 1000 ? `${safe.toFixed(1)}ms` : `${(safe / 1000).toFixed(2)}s`;
+  return `${(safe / 1000).toFixed(2)}s`;
 }
 
 export function exportButtonsHtml(idx: number): string {

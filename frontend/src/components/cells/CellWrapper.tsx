@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { CELL_TYPES } from '../../types';
 import type { CellData } from '../../types';
 import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
@@ -6,6 +6,19 @@ import InformationCell from './InformationCell';
 import SqlCell from './SqlCell';
 import ChartCell from './ChartCell';
 import SummaryCell from './SummaryCell';
+
+const LiveTimer: React.FC<{ startTime: number, text: string }> = ({ startTime, text }) => {
+  const [elapsed, setElapsed] = useState(Date.now() - startTime);
+  useEffect(() => {
+    const timer = setInterval(() => setElapsed(Date.now() - startTime), 100);
+    return () => clearInterval(timer);
+  }, [startTime]);
+  return (
+    <>
+      {text} <span style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-block', minWidth: '50px' }}>({(elapsed / 1000).toFixed(1)}s)</span>
+    </>
+  );
+};
 
 import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
@@ -87,7 +100,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
 
       const sourceCell = currentCells.find(c => c.type === 'sql' && (c.name || `table_${currentCells.indexOf(c)}`) === ds);
       if (sourceCell) {
-        updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Refreshing...' } }));
+        updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Refreshing...', startTime: Date.now() } }));
         await executeCell(sourceCell.id);
         updateCell(cell.id, c => ({ ...c, _lastStatus: { type: 'success', text: 'Refreshed' } }));
         setTimeout(() => updateCell(cell.id, c => ({ ...c, _lastStatus: undefined })), 2000);
@@ -301,7 +314,13 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           {cell.type === 'sql' && cell._lastStatus && (
             <span className="sql-status-indicator" style={{ margin: 0 }}>
               <span className={`sql-status-dot dot-${cell._lastStatus.type}`}></span>
-              <span className="sql-status-text">{cell._lastStatus.text}</span>
+              <span className="sql-status-text">
+                {cell._lastStatus.type === 'running' && cell._lastStatus.startTime ? (
+                  <LiveTimer startTime={cell._lastStatus.startTime} text={cell._lastStatus.text} />
+                ) : (
+                  cell._lastStatus.text
+                )}
+              </span>
             </span>
           )}
 

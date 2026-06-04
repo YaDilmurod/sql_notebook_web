@@ -199,7 +199,7 @@ function App() {
     })();
     clearActiveFilter(idx);
 
-    updateCell(cellId, c => ({ ...c, _lastStatus: { type: 'running', text: 'Running...' } }));
+    updateCell(cellId, c => ({ ...c, _lastStatus: { type: 'running', text: 'Running...', startTime: Date.now() } }));
     
     const queryToRun = queryOverride !== undefined ? queryOverride : cell.content;
     let historyEntry: HistoryEntry | null = null;
@@ -209,7 +209,7 @@ function App() {
       const res = await apiClient.execute(queryToRun, cellName);
       
       if (res.error) {
-        const isCancelled = res.error.includes('canceling statement due to user request');
+        const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
         updateCell(cellId, c => ({ 
           ...c, 
           _outputData: isCancelled ? { ...res, error: 'Query cancelled by user' } : res,

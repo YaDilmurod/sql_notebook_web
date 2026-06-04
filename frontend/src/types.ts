@@ -5,6 +5,7 @@ export type CellType = 'connection' | 'sql' | 'information' | 'schema' | 'chart'
 export interface CellStatus {
   type: 'success' | 'error' | 'running';
   text: string;
+  startTime?: number;
 }
 
 export interface CellData {
