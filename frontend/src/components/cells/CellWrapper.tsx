@@ -192,7 +192,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
               background: 'none',
               border: 'none',
               color: cell._lastStatus?.type === 'running' 
-                ? (isLeftRunHovered ? 'var(--text-error)' : 'var(--text-muted)')
+                ? (isLeftRunHovered ? 'var(--danger)' : 'var(--text-muted)')
                 : 'var(--primary)',
               cursor: 'pointer',
               padding: '6px',
@@ -277,7 +277,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
               title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
               style={{ 
                 color: cell._lastStatus?.type === 'running' 
-                  ? (isRunHovered ? 'var(--text-error)' : 'var(--text-muted)')
+                  ? (isRunHovered ? 'var(--danger)' : 'var(--text-muted)')
                   : 'var(--primary)', 
                 fontWeight: 600, 
                 display: 'flex', 

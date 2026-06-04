@@ -88,6 +88,21 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     return false;
   };
 
+  const sortSuggestions = (suggestions: Suggestion[], query: string) => {
+    const q = query.toUpperCase();
+    return suggestions.sort((a, b) => {
+      const aUpper = a.label.toUpperCase();
+      const bUpper = b.label.toUpperCase();
+      if (aUpper === q && bUpper !== q) return -1;
+      if (bUpper === q && aUpper !== q) return 1;
+      const aStarts = aUpper.startsWith(q);
+      const bStarts = bUpper.startsWith(q);
+      if (aStarts && !bStarts) return -1;
+      if (bStarts && !aStarts) return 1;
+      return a.label.length - b.label.length || aUpper.localeCompare(bUpper);
+    });
+  };
+
   const closeAutocomplete = () => {
     setShowAutocomplete(false);
     setSelectedIndex(0);
@@ -122,7 +137,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         const sqlTypes: Suggestion[] = getSqlFunctions()
           .filter(f => f.category === 'Data Types')
           .map(f => ({ label: f.name, kind: 'type' }));
-        matched = sqlTypes.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+        matched = sortSuggestions(sqlTypes.filter(s => s.label.toUpperCase().startsWith(matchWord)), matchWord).slice(0, 50);
       } else {
         // 1. Parse aliases from the query
         const aliases = parseSqlAliases(text);
@@ -161,7 +176,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         }
         
         if (isAfterDotSuggestions) {
-          matched = dotSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)).slice(0, 50);
+          matched = sortSuggestions(dotSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)), matchWord).slice(0, 50);
         } else {
           // Check if we are expecting a table name
           const expectingTable = isExpectingTable(text, start);
@@ -187,7 +202,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const unique = new Map<string, Suggestion>();
             list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
             const filteredSuggestions = Array.from(unique.values());
-            matched = filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)).slice(0, 50);
+            matched = sortSuggestions(filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
           } else {
             // Suggest everything: schemas, tables, columns, keywords, and all table aliases.
             // If the query references specific tables on disk, only suggest columns from those tables to keep list relevant.
@@ -240,7 +255,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             const unique = new Map<string, Suggestion>();
             list.forEach(s => unique.set(s.label.toUpperCase() + '-' + s.kind, s));
             const filteredSuggestions = Array.from(unique.values());
-            matched = filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)).slice(0, 50);
+            matched = sortSuggestions(filteredSuggestions.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
           }
         }
       }

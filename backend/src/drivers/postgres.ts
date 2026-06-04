@@ -97,7 +97,10 @@ export class PostgresDriver implements IDatabaseDriver {
   async executeSelect(query: string, maxRows: number): Promise<QueryResult> {
     if (!this._pool) throw new Error('Not connected');
     const client = await this._pool.connect();
+    const errorHandler = (err: Error) => { console.warn('Active client error:', err.message); };
+    client.on('error', errorHandler);
     let pid: number | null = null;
+    let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
       await client.query('BEGIN');
@@ -122,6 +125,7 @@ export class PostgresDriver implements IDatabaseDriver {
         hasMore,
       };
     } catch (err: any) {
+      queryError = err;
       if (err.position) {
         // Adjust position to account for the DECLARE cursor wrapper (length 43)
         const offset = 43;
@@ -131,14 +135,17 @@ export class PostgresDriver implements IDatabaseDriver {
       throw err;
     } finally {
       if (pid) this._activePids.delete(pid);
-      client.release();
+      client.release(queryError);
     }
   }
 
   async executeStatement(query: string): Promise<QueryResult> {
     if (!this._pool) throw new Error('Not connected');
     const client = await this._pool.connect();
+    const errorHandler = (err: Error) => { console.warn('Active client error:', err.message); };
+    client.on('error', errorHandler);
     let pid: number | null = null;
+    let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
       let result = await client.query(query);
@@ -156,9 +163,13 @@ export class PostgresDriver implements IDatabaseDriver {
         command: result.command || '',
         hasMore: false,
       };
+    } catch (err: any) {
+      queryError = err;
+      throw err;
     } finally {
       if (pid) this._activePids.delete(pid);
-      client.release();
+      client.removeListener('error', errorHandler);
+      client.release(queryError);
     }
   }
 
@@ -184,7 +195,7 @@ export class PostgresDriver implements IDatabaseDriver {
       // Cancel a specific PID
       const client = await this._pool.connect();
       try {
-        await client.query(`SELECT pg_cancel_backend($1)`, [_pid]);
+        await client.query(`SELECT pg_terminate_backend($1)`, [_pid]);
       } finally {
         client.release();
       }
@@ -196,7 +207,7 @@ export class PostgresDriver implements IDatabaseDriver {
     const client = await this._pool.connect();
     try {
       for (const pid of pids) {
-        await client.query(`SELECT pg_cancel_backend($1)`, [pid]);
+        await client.query(`SELECT pg_terminate_backend($1)`, [pid]);
       }
     } finally {
       client.release();
@@ -212,7 +223,10 @@ export class PostgresDriver implements IDatabaseDriver {
   async executeRaw(query: string): Promise<{ rows: Record<string, any>[]; fields?: { name: string }[] }> {
     if (!this._pool) throw new Error('Not connected');
     const client = await this._pool.connect();
+    const errorHandler = (err: Error) => { console.warn('Active client error:', err.message); };
+    client.on('error', errorHandler);
     let pid: number | null = null;
+    let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
       const result = await client.query(query);
@@ -220,9 +234,13 @@ export class PostgresDriver implements IDatabaseDriver {
         rows: sanitizeRows(result.rows || []),
         fields: (result.fields || []).map((f: any) => ({ name: f.name }))
       };
+    } catch (err: any) {
+      queryError = err;
+      throw err;
     } finally {
       if (pid) this._activePids.delete(pid);
-      client.release();
+      client.removeListener('error', errorHandler);
+      client.release(queryError);
     }
   }
 
@@ -233,7 +251,10 @@ export class PostgresDriver implements IDatabaseDriver {
   ): Promise<void> {
     if (!this._pool) throw new Error('Not connected');
     const client = await this._pool.connect();
+    const errorHandler = (err: Error) => { console.warn('Active client error:', err.message); };
+    client.on('error', errorHandler);
     let pid: number | null = null;
+    let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
       await client.query('BEGIN');
@@ -253,12 +274,14 @@ export class PostgresDriver implements IDatabaseDriver {
       
       await client.query('CLOSE _sqlnb_export_cursor');
       await client.query('COMMIT');
-    } catch (err) {
+    } catch (err: any) {
+      queryError = err;
       try { await client.query('ROLLBACK'); } catch { }
       throw err;
     } finally {
       if (pid) this._activePids.delete(pid);
-      client.release();
+      client.removeListener('error', errorHandler);
+      client.release(queryError);
     }
   }
 }
