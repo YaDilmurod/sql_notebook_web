@@ -253,6 +253,15 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
     chartInstance.current.setOption(option, true);
   }, [config, data, columns]);
 
+  const getDropdownOptions = (currentValue: string, defaultLabel: string = '(Select)') => {
+    const opts = [{ value: '', label: defaultLabel }];
+    if (currentValue && !columns.includes(currentValue)) {
+      opts.push({ value: currentValue, label: currentValue });
+    }
+    columns.forEach((c: string) => opts.push({ value: c, label: c }));
+    return opts;
+  };
+
   return (
     <div style={{ display: 'flex', gap: 0, borderTop: '1px solid var(--border-color)' }}>
       <div 
@@ -288,10 +297,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
         <div className="block-field">
           <label className="block-label">X Axis</label>
           <Dropdown<string>
-            options={[
-              { value: '', label: '(Select)' },
-              ...columns.map((c: string) => ({ value: c, label: c }))
-            ]}
+            options={getDropdownOptions(config.x)}
             value={config.x}
             onChange={val => updateConfig('x', val)}
           />
@@ -300,10 +306,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
         <div className="block-field">
           <label className="block-label">Y Axis</label>
           <Dropdown<string>
-            options={[
-              { value: '', label: '(Select)' },
-              ...columns.map((c: string) => ({ value: c, label: c }))
-            ]}
+            options={getDropdownOptions(config.y)}
             value={config.y}
             onChange={val => updateConfig('y', val)}
           />
@@ -312,10 +315,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
         <div className="block-field">
           <label className="block-label">Color / Group</label>
           <Dropdown<string>
-            options={[
-              { value: '', label: '(None)' },
-              ...columns.map((c: string) => ({ value: c, label: c }))
-            ]}
+            options={getDropdownOptions(config.color || '', '(None)')}
             value={config.color || ''}
             onChange={val => updateConfig('color', val)}
           />

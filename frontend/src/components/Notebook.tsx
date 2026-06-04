@@ -13,13 +13,14 @@ interface NotebookProps {
   executeCell: (cellId: string) => Promise<void>;
   activeCellId: string | null;
   setActiveCellId: (id: string | null) => void;
+  onShowHistory?: (cellId: string) => void;
 }
 
 const INSERTABLE_TYPES: CellType[] = ['sql', 'information', 'chart', 'summary'];
 
 const Notebook: React.FC<NotebookProps> = ({ 
   cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId
+  activeCellId, setActiveCellId, onShowHistory
 }) => {
   const insertCell = (pos: number, type: CellType) => {
     saveHistorySnapshot();
@@ -84,6 +85,7 @@ const Notebook: React.FC<NotebookProps> = ({
                 executeCell={executeCell}
                 activeCellId={activeCellId}
                 setActiveCellId={setActiveCellId}
+                onShowHistory={onShowHistory}
               />
             </React.Fragment>
           );

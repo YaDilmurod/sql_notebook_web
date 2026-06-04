@@ -15,7 +15,7 @@ const LiveTimer: React.FC<{ startTime: number, text: string }> = ({ startTime, t
   }, [startTime]);
   return (
     <>
-      {text} <span style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-block', minWidth: '50px' }}>({(elapsed / 1000).toFixed(1)}s)</span>
+      {text}{text ? ' ' : ''}<span style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-block', minWidth: '40px', textAlign: text ? 'left' : 'center' }}>({(elapsed / 1000).toFixed(1)}s)</span>
     </>
   );
 };
@@ -24,7 +24,7 @@ import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { Edit2, Play, Loader2, Square } from 'lucide-react';
+import { Edit2, Play, Loader2, Square, History } from 'lucide-react';
 import { getQueryAtCursor } from './sqlParser';
 import { apiClient } from '../../api/client';
 
@@ -40,14 +40,28 @@ interface CellWrapperProps {
   executeCell: (cellId: string, queryOverride?: string) => Promise<void>;
   activeCellId: string | null;
   setActiveCellId: (id: string | null) => void;
+  onShowHistory?: (cellId: string) => void;
 }
 
 const CellWrapper: React.FC<CellWrapperProps> = ({ 
   cell, idx, cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId
+  activeCellId, setActiveCellId, onShowHistory
 }) => {
 
   const toast = useToast();
+  const toolbarRef = React.useRef<HTMLDivElement>(null);
+  const [isToolbarVisible, setIsToolbarVisible] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!toolbarRef.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsToolbarVisible(entry.isIntersecting),
+      { threshold: 0 }
+    );
+    observer.observe(toolbarRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   const cellsRef = React.useRef(cells);
   React.useEffect(() => {
     cellsRef.current = cells;
@@ -185,51 +199,67 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'flex-start', position: 'relative' }}>
-      <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', justifyContent: 'center' }}>
-        {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
-          <button
-            onClick={async (e) => {
-              e.stopPropagation();
-              if (cell._lastStatus?.type === 'running') {
-                try {
-                  await apiClient.cancelQuery();
-                } catch (err) {
-                  console.error('Failed to cancel query', err);
+      <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', zIndex: 10 }}>
+        {!isToolbarVisible && (cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+          <>
+            <button
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (cell._lastStatus?.type === 'running') {
+                  try {
+                    await apiClient.cancelQuery();
+                  } catch (err) {
+                    console.error('Failed to cancel query', err);
+                  }
+                } else {
+                  runSql();
                 }
-              } else {
-                runSql();
-              }
-            }}
-            title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: cell._lastStatus?.type === 'running' 
-                ? (isLeftRunHovered ? 'var(--danger)' : 'var(--text-muted)')
-                : 'var(--primary)',
-              cursor: 'pointer',
-              padding: '6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 'var(--border-radius-sm)',
-              transition: 'background-color 0.2s, color 0.2s',
-            }}
-            onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--border-focus) 15%, transparent)';
-              setIsLeftRunHovered(true);
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              setIsLeftRunHovered(false);
-            }}
-          >
-            {cell._lastStatus?.type === 'running' ? (
-              isLeftRunHovered ? <Square size={16} fill="currentColor" /> : <Loader2 size={16} className="spin" />
-            ) : (
-              <Play size={16} fill="currentColor" />
+              }}
+              title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: cell._lastStatus?.type === 'running' 
+                  ? (isLeftRunHovered ? 'var(--danger)' : 'var(--text-muted)')
+                  : 'var(--primary)',
+                cursor: 'pointer',
+                padding: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 'var(--border-radius-sm)',
+                transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                boxShadow: '0 2px 4px color-mix(in srgb, var(--bg-app) 10%, transparent)'
+              }}
+              onMouseOver={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)';
+                e.currentTarget.style.borderColor = cell._lastStatus?.type === 'running' ? 'var(--danger)' : 'var(--primary)';
+                setIsLeftRunHovered(true);
+              }}
+              onMouseOut={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                e.currentTarget.style.borderColor = 'var(--border-color)';
+                setIsLeftRunHovered(false);
+              }}
+            >
+              {cell._lastStatus?.type === 'running' ? (
+                isLeftRunHovered ? <Square size={16} fill="currentColor" /> : <Loader2 size={16} className="spin" />
+              ) : (
+                <Play size={16} fill="currentColor" />
+              )}
+            </button>
+            {cell._lastStatus?.type === 'running' && cell._lastStatus.startTime && (
+              <span style={{ 
+                fontSize: '9px', 
+                color: 'var(--text-muted)', 
+                fontFamily: 'var(--font-mono)',
+                whiteSpace: 'nowrap',
+                marginTop: '-2px'
+              }}>
+                <LiveTimer startTime={cell._lastStatus.startTime} text="" />
+              </span>
             )}
-          </button>
+          </>
         )}
       </div>
       <div 
@@ -238,7 +268,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         onClick={() => setActiveCellId(cell.id)}
         style={{ flex: 1, minWidth: 0 }}
       >
-      <div className="cell-toolbar">
+        <div className="cell-toolbar" ref={toolbarRef}>
         {!isSystemCell && (
           <button 
             className="cell-collapse-btn" 
@@ -305,25 +335,25 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
               )}
               {cell._lastStatus?.type === 'running' ? (isRunHovered ? 'Stop' : 'Running') : 'Run'}
             </button>
-          </div>
-        )}
-
-        {/* Spacer & Status */}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '12px', marginRight: '12px' }}>
-          {/* SQL Status Indicator */}
-          {cell.type === 'sql' && cell._lastStatus && (
-            <span className="sql-status-indicator" style={{ margin: 0 }}>
-              <span className={`sql-status-dot dot-${cell._lastStatus.type}`}></span>
-              <span className="sql-status-text">
+            {cell._lastStatus && (
+              <span style={{ 
+                marginLeft: '8px', 
+                fontSize: 'var(--text-sm)',
+                fontWeight: 500,
+                color: cell._lastStatus.type === 'error' ? 'var(--danger)' : (cell._lastStatus.type === 'running' ? 'var(--primary)' : 'var(--text-muted)')
+              }}>
                 {cell._lastStatus.type === 'running' && cell._lastStatus.startTime ? (
                   <LiveTimer startTime={cell._lastStatus.startTime} text={cell._lastStatus.text} />
                 ) : (
                   cell._lastStatus.text
                 )}
               </span>
-            </span>
-          )}
+            )}
+          </div>
+        )}
 
+        {/* Spacer & Status */}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '12px', marginRight: '12px' }}>
           {/* Status Text (Schema/Chart/Summary) */}
           <span className="cell-status" style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
             {/* Status text will go here */}
@@ -332,6 +362,12 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         
         <div className="cell-actions">
           {/* Cell specific actions go here (Run, Refresh, etc) */}
+
+          {cell.type === 'sql' && onShowHistory && (
+            <button className="btn-action" onClick={() => onShowHistory(cell.id)} title="View run history for this cell" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <History size={14} /> History
+            </button>
+          )}
 
           {cell.type === 'sql' && (
             <button className="btn-action" onClick={prettifySql} title="Format SQL (Prettify)">Prettify</button>

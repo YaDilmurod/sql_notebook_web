@@ -4,6 +4,7 @@ import { Search, Copy, Check, Plus, Trash2, AlertCircle, CheckCircle2, X } from 
 
 export interface HistoryEntry {
   id: string;
+  cellId?: string;
   query: string;
   rowCount: number;
   datetime: string; // ISO string

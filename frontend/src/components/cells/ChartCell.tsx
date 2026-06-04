@@ -59,38 +59,21 @@ const ChartCell: React.FC<ChartCellProps> = ({ cell, updateCell, cells, idx }) =
     setRefreshTrigger(prev => prev + 1);
   }, []);
 
-  const currentInputs = {
-    ds,
-    x: state.x || '',
-    y: state.y || '',
-    agg: state.agg || '',
-    color: state.color || '',
-    sourceOutput: sourceCell?._outputData
-  };
+  const currentSourceOutput = sourceCell?._outputData;
+  const [prevSourceOutput, setPrevSourceOutput] = useState<typeof currentSourceOutput | null>(null);
 
-  const [prevInputs, setPrevInputs] = useState<typeof currentInputs | null>(null);
-
-  const inputsChanged = !prevInputs ||
-    prevInputs.ds !== currentInputs.ds ||
-    prevInputs.x !== currentInputs.x ||
-    prevInputs.y !== currentInputs.y ||
-    prevInputs.agg !== currentInputs.agg ||
-    prevInputs.color !== currentInputs.color ||
-    prevInputs.sourceOutput !== currentInputs.sourceOutput;
-
-  if (inputsChanged) {
-    setPrevInputs(currentInputs);
-    if (!currentInputs.ds || !currentInputs.x || !currentInputs.y) {
+  if (currentSourceOutput !== prevSourceOutput) {
+    setPrevSourceOutput(currentSourceOutput);
+    if (!currentSourceOutput || currentSourceOutput.error) {
       setChartData(null);
-      setError(null);
-    } else if (!currentInputs.sourceOutput || currentInputs.sourceOutput.error) {
-      setChartData(null);
-      setError(currentInputs.sourceOutput?.error || 'Run the source SQL cell first.');
+      setError(currentSourceOutput?.error || 'Run the source SQL cell first.');
     }
   }
 
   useEffect(() => {
     if (!ds || !state.x || !state.y) {
+      setChartData(null);
+      setError(null);
       return;
     }
 
@@ -145,7 +128,8 @@ const ChartCell: React.FC<ChartCellProps> = ({ cell, updateCell, cells, idx }) =
     return () => {
       isMounted = false;
     };
-  }, [ds, state.x, state.y, state.agg, state.color, sourceCell?._outputData, refreshTrigger]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceCell?._outputData, refreshTrigger]);
 
   return (
     <div>

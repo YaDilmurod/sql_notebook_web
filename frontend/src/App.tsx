@@ -48,6 +48,7 @@ function App() {
   const [isWikiOpen, setIsWikiOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyCellFilter, setHistoryCellFilter] = useState<string | null>(null);
 
   // Foreign Key Preview State
   const [fkPreview, setFkPreview] = useState<{ schema: string; table: string; column: string; value: string } | null>(null);
@@ -245,6 +246,7 @@ function App() {
 
         historyEntry = {
           id: crypto.randomUUID(),
+          cellId: cellId,
           query: queryToRun,
           rowCount: res.rowCount || 0,
           datetime: new Date().toISOString(),
@@ -271,6 +273,7 @@ function App() {
       }));
       historyEntry = {
         id: crypto.randomUUID(),
+        cellId: cellId,
         query: queryToRun,
         rowCount: 0,
         datetime: new Date().toISOString(),
@@ -669,6 +672,10 @@ function App() {
             executeCell={executeCell}
             activeCellId={activeCellId}
             setActiveCellId={setActiveCellId}
+            onShowHistory={(cellId) => {
+              setHistoryCellFilter(cellId);
+              setIsHistoryOpen(true);
+            }}
           />
         </main>
       </div>
@@ -940,8 +947,8 @@ function App() {
       {isHistoryOpen && (
         <HistoryModal
           isOpen={isHistoryOpen}
-          onClose={() => setIsHistoryOpen(false)}
-          history={queryHistory}
+          onClose={() => { setIsHistoryOpen(false); setHistoryCellFilter(null); }}
+          history={historyCellFilter ? queryHistory.filter(h => h.cellId === historyCellFilter) : queryHistory}
           onInsertQueryAsCell={handleInsertQueryAsCell}
           onClearHistory={handleClearHistory}
         />

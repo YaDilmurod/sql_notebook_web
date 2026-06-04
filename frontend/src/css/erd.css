@@ -124,59 +124,7 @@
   font-family: var(--font-mono);
 }
 
-/* ═══════════════════════════════════════════════════
-   SQL Status Indicator (compact, in toolbar header)
-   ═══════════════════════════════════════════════════ */
 
-.sql-status-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  font-size: var(--text-xs);
-  font-family: var(--font-sans);
-  white-space: nowrap;
-  min-height: 18px;
-}
-
-.sql-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.sql-status-dot.dot-success {
-  background: var(--success);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--success) 40%, transparent 60%);
-}
-
-.sql-status-dot.dot-error {
-  background: var(--danger);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--danger) 40%, transparent 60%);
-}
-
-.sql-status-dot.dot-running {
-  background: var(--warning);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--warning) 40%, transparent 60%);
-  animation: statusPulse 1.5s ease-in-out infinite;
-}
-
-@keyframes statusPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-.sql-status-text {
-  color: var(--text-muted);
-  font-weight: 500;
-  font-size: var(--text-xs);
-}
-
-.sql-status-text strong {
-  color: var(--text-main);
-  font-weight: 600;
-}
 
 /* ═══════════════════════════════════════════════════
    Connection Card (Redesigned)

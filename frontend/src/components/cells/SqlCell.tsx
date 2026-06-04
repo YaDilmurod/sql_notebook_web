@@ -80,11 +80,20 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     const labelUpper = label.toUpperCase();
     const queryUpper = query.toUpperCase();
     if (labelUpper.startsWith(queryUpper)) return true;
+    
+    // Check dot notation (e.g. schema.table matching 'table')
     const dotIndex = labelUpper.indexOf('.');
     if (dotIndex !== -1) {
       const tablePart = labelUpper.substring(dotIndex + 1);
       if (tablePart.startsWith(queryUpper)) return true;
     }
+    
+    // Check words separated by space (e.g. 'MATERIALIZED' in 'CREATE MATERIALIZED VIEW')
+    const words = labelUpper.split(' ');
+    for (const word of words) {
+      if (word.startsWith(queryUpper)) return true;
+    }
+    
     return false;
   };
 
@@ -99,6 +108,10 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
       const bStarts = bUpper.startsWith(q);
       if (aStarts && !bStarts) return -1;
       if (bStarts && !aStarts) return 1;
+      const aWordStarts = aUpper.split(' ').some(w => w.startsWith(q));
+      const bWordStarts = bUpper.split(' ').some(w => w.startsWith(q));
+      if (aWordStarts && !bWordStarts) return -1;
+      if (bWordStarts && !aWordStarts) return 1;
       return a.label.length - b.label.length || aUpper.localeCompare(bUpper);
     });
   };
@@ -137,7 +150,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         const sqlTypes: Suggestion[] = getSqlFunctions()
           .filter(f => f.category === 'Data Types')
           .map(f => ({ label: f.name, kind: 'type' }));
-        matched = sortSuggestions(sqlTypes.filter(s => s.label.toUpperCase().startsWith(matchWord)), matchWord).slice(0, 50);
+        matched = sortSuggestions(sqlTypes.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
       } else {
         // 1. Parse aliases from the query
         const aliases = parseSqlAliases(text);
@@ -176,7 +189,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         }
         
         if (isAfterDotSuggestions) {
-          matched = sortSuggestions(dotSuggestions.filter(s => s.label.toUpperCase().startsWith(matchWord)), matchWord).slice(0, 50);
+          matched = sortSuggestions(dotSuggestions.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
         } else {
           // Check if we are expecting a table name
           const expectingTable = isExpectingTable(text, start);
@@ -464,7 +477,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
 
   const handleSort = React.useCallback(async (column: string, direction: string) => {
     const currentCell = cellRef.current;
-    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Sorting...' } }));
+    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Sorting...', startTime: Date.now() } }));
     try {
       const isReset = direction === 'RESET';
       const res = await apiClient.execute(
@@ -473,16 +486,25 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         isReset ? undefined : column, 
         isReset ? undefined : direction
       );
-      updateCell(currentCell.id, c => ({ 
-        ...c, 
-        _outputData: res, 
-        _lastStatus: { 
-          type: 'success', 
-          text: isReset 
-            ? `Sort reset in ${formatElapsed(res.elapsedMs)}` 
-            : `Sorted by ${column} ${direction} in ${formatElapsed(res.elapsedMs)}` 
-        } 
-      }));
+      if (res.error) {
+        const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
+        updateCell(currentCell.id, c => ({ 
+          ...c, 
+          _outputData: isCancelled ? { ...res, error: 'Query cancelled by user' } : res,
+          _lastStatus: { type: 'error', text: isCancelled ? `Cancelled (${formatElapsed(res.elapsedMs)})` : `Failed (${formatElapsed(res.elapsedMs)})` } 
+        }));
+      } else {
+        updateCell(currentCell.id, c => ({ 
+          ...c, 
+          _outputData: res, 
+          _lastStatus: { 
+            type: 'success', 
+            text: isReset 
+              ? `Sort reset in ${formatElapsed(res.elapsedMs)}` 
+              : `Sorted by ${column} ${direction} in ${formatElapsed(res.elapsedMs)}` 
+          } 
+        }));
+      }
     } catch {
       updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'error', text: 'Sort Failed' } }));
     }
@@ -490,19 +512,28 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
 
   const handleFilter = React.useCallback(async (expr: string) => {
     const currentCell = cellRef.current;
-    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Filtering...' } }));
+    updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Filtering...', startTime: Date.now() } }));
     try {
       const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, expr);
-      updateCell(currentCell.id, c => ({ 
-        ...c, 
-        _outputData: res, 
-        _lastStatus: { 
-          type: 'success', 
-          text: expr 
-            ? `Filtered in ${formatElapsed(res.elapsedMs)}` 
-            : `Filter cleared in ${formatElapsed(res.elapsedMs)}` 
-        } 
-      }));
+      if (res.error) {
+        const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
+        updateCell(currentCell.id, c => ({ 
+          ...c, 
+          _outputData: isCancelled ? { ...res, error: 'Query cancelled by user' } : res,
+          _lastStatus: { type: 'error', text: isCancelled ? `Cancelled (${formatElapsed(res.elapsedMs)})` : `Failed (${formatElapsed(res.elapsedMs)})` } 
+        }));
+      } else {
+        updateCell(currentCell.id, c => ({ 
+          ...c, 
+          _outputData: res, 
+          _lastStatus: { 
+            type: 'success', 
+            text: expr 
+              ? `Filtered in ${formatElapsed(res.elapsedMs)}` 
+              : `Filter cleared in ${formatElapsed(res.elapsedMs)}` 
+          } 
+        }));
+      }
     } catch {
       updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'error', text: 'Filter Failed' } }));
     }
