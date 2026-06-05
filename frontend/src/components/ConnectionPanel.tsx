@@ -4,9 +4,17 @@ import { apiClient } from '../api/client';
 import type { SavedConnection, DbPrivilegesResult } from '../api/client';
 import Modal from './ui/Modal';
 import Dropdown from './ui/Dropdown';
+import Input from './ui/Input';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import { Database, Plus, Edit3, Trash2, Plug, Unplug, Loader2, AlertCircle, Sparkles, Shield, Search } from 'lucide-react';
+import { Database, Plus, Edit3, Trash2, Plug, Unplug, Loader2, AlertCircle, Sparkles, Shield, Search, UserCheck } from 'lucide-react';
+
+export interface CredentialProfile {
+  id: string;
+  roleName: string;
+  username: string;
+  password?: string;
+}
 
 interface ConnectionPanelProps {
   connectionCell: CellData | undefined;
@@ -117,12 +125,115 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const [isTesting, setIsTesting] = useState(false);
   const [testingStatus, setTestingStatus] = useState<{ success: boolean; message: string } | null>(null);
 
+  // User profiles state for modal inline editor
+  const [modalProfiles, setModalProfiles] = useState<CredentialProfile[]>([]);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [newProfileUser, setNewProfileUser] = useState('');
+  const [newProfilePass, setNewProfilePass] = useState('');
+
   // Privileges Modal State
   const [isPrivModalOpen, setIsPrivModalOpen] = useState(false);
   const [privData, setPrivData] = useState<DbPrivilegesResult | null>(null);
   const [privLoading, setPrivLoading] = useState(false);
   const [privTab, setPrivTab] = useState<'schema' | 'relation'>('relation');
   const [privSearch, setPrivSearch] = useState('');
+
+  // Custom profiles associated with the selected connection
+  const currentProfiles = React.useMemo<CredentialProfile[]>(() => {
+    if (selectedConnId === 'new') return [];
+    const saved = savedConnections.find(c => c.id === selectedConnId);
+    if (!saved || !saved.credentials) return [];
+    try {
+      return JSON.parse(saved.credentials) as CredentialProfile[];
+    } catch {
+      return [];
+    }
+  }, [selectedConnId, savedConnections]);
+
+  // Combine default credentials (from connection string) and custom profiles
+  const allProfiles = React.useMemo<CredentialProfile[]>(() => {
+    let activeConnStrVal = connStr;
+    if (selectedConnId !== 'new') {
+      const saved = savedConnections.find(c => c.id === selectedConnId);
+      if (saved) activeConnStrVal = saved.connection_string;
+    }
+    
+    const baseP = parseConnStr(activeConnStrVal);
+    const defaultProfile: CredentialProfile = {
+      id: 'default',
+      roleName: 'Default',
+      username: baseP.user,
+      password: baseP.password
+    };
+    
+    return [defaultProfile, ...currentProfiles];
+  }, [selectedConnId, connStr, savedConnections, currentProfiles]);
+
+  // Find which profile is currently active in the connection string
+  const activeProfileId = React.useMemo<string>(() => {
+    const activeP = parseConnStr(connStr);
+    const matched = allProfiles.find(p => p.username === activeP.user && p.id !== 'default');
+    return matched ? matched.id : 'default';
+  }, [connStr, allProfiles]);
+
+  // Switch profile handler (either in connected switcher or disconnected panel)
+  const handleSelectProfile = async (profileId: string) => {
+    const targetProfile = allProfiles.find(p => p.id === profileId);
+    if (!targetProfile) return;
+
+    const baseConnStr = selectedConnId !== 'new' 
+      ? (savedConnections.find(c => c.id === selectedConnId)?.connection_string || connStr)
+      : connStr;
+    
+    const baseP = parseConnStr(baseConnStr);
+    const newConnStr = composeConnStr(baseP.host, baseP.port, baseP.database, targetProfile.username, targetProfile.password || '');
+    
+    if (isConnected) {
+      setLoading(true);
+      setErrorMsg('');
+      try {
+        const res = await apiClient.connect(newConnStr);
+        if (res.success) {
+          setConnStr(newConnStr);
+          saveContent(driver, selectedConnId, newConnStr);
+          setDbName(res.dbName || '');
+          toast.success(`Switched user profile to "${targetProfile.roleName}" (${targetProfile.username})`);
+          await apiClient.loadSchema();
+        } else {
+          toast.error(`Failed to switch profile: ${res.error || 'Unknown error'}`);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        toast.error(`Failed to switch profile: ${msg}`);
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setConnStr(newConnStr);
+      saveContent(driver, selectedConnId, newConnStr);
+    }
+  };
+
+  const handleAddModalProfile = () => {
+    if (!newProfileName.trim() || !newProfileUser.trim()) {
+      toast.error('Role name and username are required.');
+      return;
+    }
+    const newProfile: CredentialProfile = {
+      id: crypto.randomUUID(),
+      roleName: newProfileName.trim(),
+      username: newProfileUser.trim(),
+      password: newProfilePass
+    };
+    setModalProfiles(prev => [...prev, newProfile]);
+    setNewProfileName('');
+    setNewProfileUser('');
+    setNewProfilePass('');
+  };
+
+  const handleDeleteModalProfile = (id: string) => {
+    setModalProfiles(prev => prev.filter(p => p.id !== id));
+  };
 
   const handleOpenPrivileges = async () => {
     setPrivLoading(true);
@@ -218,7 +329,8 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
     try {
       let finalConnId = selectedConnId;
       if (selectedConnId === 'new' && cName.trim()) {
-        const saveRes = await apiClient.saveConnection(cName, driver, cStr);
+        const credentialsStr = modalProfiles.length > 0 ? JSON.stringify(modalProfiles) : undefined;
+        const saveRes = await apiClient.saveConnection(cName, driver, cStr, credentialsStr);
         if (saveRes.success && saveRes.connection) {
           await loadSavedConnections();
           setSelectedConnId(saveRes.connection.id);
@@ -301,12 +413,25 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
     setModalDb(p.database);
     setModalUser(p.user);
     setModalPass(p.password);
+    setModalProfiles([]);
     setTestingStatus(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = () => {
-    if (selectedConnId === 'new') return;
+    if (selectedConnId === 'new') {
+      const p = parseConnStr(connStr);
+      setConnName('Local Connection');
+      setModalHost(p.host);
+      setModalPort(p.port);
+      setModalDb(p.database);
+      setModalUser(p.user);
+      setModalPass(p.password);
+      setModalProfiles([]);
+      setTestingStatus(null);
+      setIsModalOpen(true);
+      return;
+    }
     const saved = savedConnections.find(c => c.id === selectedConnId);
     if (!saved) return;
     const p = parseConnStr(saved.connection_string);
@@ -316,6 +441,11 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
     setModalDb(p.database);
     setModalUser(p.user);
     setModalPass(p.password);
+    try {
+      setModalProfiles(saved.credentials ? JSON.parse(saved.credentials) : []);
+    } catch {
+      setModalProfiles([]);
+    }
     setTestingStatus(null);
     setIsModalOpen(true);
   };
@@ -381,6 +511,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const handleModalSave = async () => {
     const newStr = composeConnStr(modalHost, modalPort, modalDb, modalUser, modalPass);
     setIsModalOpen(false);
+    const credentialsStr = modalProfiles.length > 0 ? JSON.stringify(modalProfiles) : undefined;
     
     if (selectedConnId === 'new') {
       setConnStr(newStr);
@@ -389,7 +520,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       setLoading(true);
       setErrorMsg('');
       try {
-        const updateRes = await apiClient.updateConnection(selectedConnId as number, connName || 'Connection', driver, newStr);
+        const updateRes = await apiClient.updateConnection(selectedConnId as number, connName || 'Connection', driver, newStr, credentialsStr);
         if (updateRes.success && updateRes.connection) {
           toast.success(`Connection "${connName}" updated successfully`);
           await loadSavedConnections();
@@ -439,6 +570,15 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             <span className="conn-host">{hostPortText}</span>
           </div>
           <button
+            className="btn-conn-edit"
+            onClick={openEditModal}
+            disabled={loading}
+            title="Edit Connection Parameters & Credentials"
+            style={{ marginRight: '6px', padding: '4px', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-subtle)' }}
+          >
+            <Edit3 size={14} />
+          </button>
+          <button
             className="btn-conn-privileges"
             onClick={handleOpenPrivileges}
             disabled={loading || privLoading}
@@ -456,6 +596,41 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             {loading ? <Loader2 size={14} className="spin" /> : <Unplug size={14} />}
           </button>
         </div>
+
+        {allProfiles.length > 1 && (
+          <div className="connected-profile-bar" style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginTop: '8px',
+            paddingTop: '8px',
+            borderTop: '1px solid var(--border-color)',
+            fontSize: 'var(--text-sm)'
+          }}>
+            <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <UserCheck size={12} style={{ color: 'var(--success)' }} />
+              Role:
+            </span>
+            <div style={{ position: 'relative', width: '130px' }}>
+              <Dropdown<string>
+                options={allProfiles.map(p => ({ 
+                  value: p.id, 
+                  label: p.roleName 
+                }))}
+                value={activeProfileId}
+                onChange={handleSelectProfile}
+                style={{ 
+                  width: '100%', 
+                  padding: '2px 4px', 
+                  fontSize: 'var(--text-xs)',
+                  height: '24px',
+                  background: 'var(--bg-surface)',
+                  borderColor: 'var(--border-color)'
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         <Modal
           id="privileges-modal"
@@ -692,6 +867,23 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
           />
         </div>
 
+        {allProfiles.length > 1 && (
+          <div className="form-group" style={{ marginTop: '8px' }}>
+            <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', display: 'block', marginBottom: '4px', fontWeight: 600 }}>
+              Connect As Role / Profile
+            </label>
+            <Dropdown<string>
+              options={allProfiles.map(p => ({ 
+                value: p.id, 
+                label: `${p.roleName} (${p.username})` 
+              }))}
+              value={activeProfileId}
+              onChange={handleSelectProfile}
+              style={{ width: '100%' }}
+            />
+          </div>
+        )}
+
         <div className="sidebar-conn-actions">
           {selectedConnId === 'new' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
@@ -863,6 +1055,106 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               onChange={(e) => setModalPass(e.target.value)}
               style={{ width: '100%' }}
             />
+          </div>
+
+          <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginTop: '8px' }}>
+            <h4 style={{ fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--text-main)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Shield size={16} className="text-primary" />
+              <span>Alternative User Profiles / Credentials</span>
+            </h4>
+            
+            {modalProfiles.length > 0 && (
+              <div style={{ 
+                maxHeight: '120px', 
+                overflowY: 'auto', 
+                border: '1px solid var(--border-color)', 
+                borderRadius: 'var(--border-radius-sm)',
+                marginBottom: '12px',
+                background: 'var(--bg-surface-inset)'
+              }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>
+                      <th style={{ padding: '6px 10px', fontWeight: 600, color: 'var(--text-muted)' }}>Role/Name</th>
+                      <th style={{ padding: '6px 10px', fontWeight: 600, color: 'var(--text-muted)' }}>Username</th>
+                      <th style={{ padding: '6px 10px', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'right' }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {modalProfiles.map((p) => (
+                      <tr key={p.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                        <td style={{ padding: '6px 10px', fontWeight: 500 }}>{p.roleName}</td>
+                        <td style={{ padding: '6px 10px', fontFamily: 'var(--font-mono)' }}>{p.username}</td>
+                        <td style={{ padding: '6px 10px', textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="btn-action danger"
+                            style={{ padding: '2px 6px', height: 'auto', display: 'inline-flex', alignItems: 'center' }}
+                            onClick={() => handleDeleteModalProfile(p.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: '1fr 1fr 1fr auto', 
+              gap: '8px', 
+              alignItems: 'end',
+              background: 'var(--bg-surface)',
+              border: '1px dashed var(--border-color)',
+              borderRadius: 'var(--border-radius-sm)',
+              padding: '12px'
+            }}>
+              <div>
+                <label className="block-label" style={{ fontSize: 'var(--text-xs)', marginBottom: '4px' }}>Role / Name</label>
+                <Input 
+                  type="text" 
+                  className="conn-input" 
+                  style={{ height: '32px', fontSize: 'var(--text-sm)' }}
+                  placeholder="e.g. Read Only" 
+                  value={newProfileName}
+                  onChange={(e) => setNewProfileName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block-label" style={{ fontSize: 'var(--text-xs)', marginBottom: '4px' }}>Username</label>
+                <Input 
+                  type="text" 
+                  className="conn-input" 
+                  style={{ height: '32px', fontSize: 'var(--text-sm)' }}
+                  placeholder="e.g. ro_user" 
+                  value={newProfileUser}
+                  onChange={(e) => setNewProfileUser(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block-label" style={{ fontSize: 'var(--text-xs)', marginBottom: '4px' }}>Password</label>
+                <Input 
+                  type="password" 
+                  className="conn-input" 
+                  style={{ height: '32px', fontSize: 'var(--text-sm)' }}
+                  placeholder="Password" 
+                  value={newProfilePass}
+                  onChange={(e) => setNewProfilePass(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn-sidebar-conn primary"
+                style={{ height: '32px', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                onClick={handleAddModalProfile}
+              >
+                <Plus size={14} />
+                <span>Add</span>
+              </button>
+            </div>
           </div>
         </div>
       </Modal>

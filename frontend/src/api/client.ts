@@ -75,6 +75,7 @@ export interface SavedConnection {
   name: string;
   driver: string;
   connection_string: string;
+  credentials?: string;
   created_at: string;
 }
 
@@ -147,20 +148,20 @@ export const apiClient = {
     return res.json();
   },
 
-  async saveConnection(name: string, driver: string, connectionString: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
+  async saveConnection(name: string, driver: string, connectionString: string, credentials?: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/saved-connections`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, driver, connectionString })
+      body: JSON.stringify({ name, driver, connectionString, credentials })
     });
     return res.json();
   },
 
-  async updateConnection(id: number, name: string, driver: string, connectionString: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
+  async updateConnection(id: number, name: string, driver: string, connectionString: string, credentials?: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/saved-connections/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, driver, connectionString })
+      body: JSON.stringify({ name, driver, connectionString, credentials })
     });
     return res.json();
   },

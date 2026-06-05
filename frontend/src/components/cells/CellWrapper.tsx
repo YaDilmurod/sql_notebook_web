@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CELL_TYPES } from '../../types';
 import type { CellData } from '../../types';
 import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
@@ -250,7 +250,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
             </button>
             {cell._lastStatus?.type === 'running' && cell._lastStatus.startTime && (
               <span style={{ 
-                fontSize: '9px', 
+                fontSize: 'var(--text-xs)', 
                 color: 'var(--text-muted)', 
                 fontFamily: 'var(--font-mono)',
                 whiteSpace: 'nowrap',

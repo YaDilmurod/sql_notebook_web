@@ -328,6 +328,7 @@ const ChartBuilder: React.FC<ChartBuilderProps> = ({
               { value: 'none', label: 'None' },
               { value: 'sum', label: 'Sum' },
               { value: 'count', label: 'Count' },
+              { value: 'count_distinct', label: 'Count Distinct' },
               { value: 'avg', label: 'Average' },
               { value: 'min', label: 'Min' },
               { value: 'max', label: 'Max' }

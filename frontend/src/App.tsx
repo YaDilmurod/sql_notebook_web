@@ -144,7 +144,7 @@ function App() {
   useEffect(() => {
     if (isConnected && connectionCell) {
       const parts = connectionCell.content.split('||');
-      const connStr = parts.length === 3
+      const connStr = parts.length >= 3
         ? parts[2]
         : parts.length > 1
         ? parts.slice(1).join('||')
@@ -309,7 +309,7 @@ function App() {
       }
       
       const parts = connCell.content.split('||');
-      const connStr = parts.length === 3
+      const connStr = parts.length >= 3
         ? parts[2]
         : parts.length > 1
         ? parts.slice(1).join('||')

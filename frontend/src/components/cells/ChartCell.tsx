@@ -128,7 +128,6 @@ const ChartCell: React.FC<ChartCellProps> = ({ cell, updateCell, cells, idx }) =
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceCell?._outputData, refreshTrigger]);
 
   return (

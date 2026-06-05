@@ -53,6 +53,7 @@ export function buildAggregationQuery(
 
     switch (aggFn) {
       case 'count': return `COUNT(*) AS "${alias}"`;
+      case 'count_distinct': return `COUNT(DISTINCT "${safeCol}") AS "${alias}"`;
       case 'sum': return `COALESCE(SUM(${yCast}), 0) AS "${alias}"`;
       case 'avg': return `COALESCE(AVG(${yCast}), 0) AS "${alias}"`;
       case 'min': return `MIN(${safeQuote(col)}) AS "${alias}"`;

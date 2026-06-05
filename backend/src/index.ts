@@ -102,11 +102,11 @@ app.get('/saved-connections', (c) => {
 
 app.post('/saved-connections', async (c) => {
   try {
-    const { name, driver, connectionString } = await c.req.json();
+    const { name, driver, connectionString, credentials } = await c.req.json();
     if (!name || !driver || !connectionString) {
       return c.json({ success: false, error: 'Missing required fields' });
     }
-    const saved = connectionStore.save(name, driver, connectionString);
+    const saved = connectionStore.save(name, driver, connectionString, credentials);
     return c.json({ success: true, connection: saved });
   } catch (err: any) {
     return c.json({ success: false, error: err.message });
@@ -116,11 +116,11 @@ app.post('/saved-connections', async (c) => {
 app.put('/saved-connections/:id', async (c) => {
   try {
     const id = parseInt(c.req.param('id'), 10);
-    const { name, driver, connectionString } = await c.req.json();
+    const { name, driver, connectionString, credentials } = await c.req.json();
     if (!name || !driver || !connectionString) {
       return c.json({ success: false, error: 'Missing required fields' });
     }
-    const updated = connectionStore.update(id, name, driver, connectionString);
+    const updated = connectionStore.update(id, name, driver, connectionString, credentials);
     return c.json({ success: true, connection: updated });
   } catch (err: any) {
     return c.json({ success: false, error: err.message });

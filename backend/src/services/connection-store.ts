@@ -5,6 +5,7 @@ export interface SavedConnection {
   name: string;
   driver: string;
   connection_string: string;
+  credentials?: string;
   created_at: string;
 }
 
@@ -26,6 +27,11 @@ export class ConnectionStore {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    try {
+      this.db.exec(`ALTER TABLE connections ADD COLUMN credentials TEXT`);
+    } catch (err) {
+      // Column already exists, ignore
+    }
   }
 
   public getAll(): SavedConnection[] {
@@ -38,24 +44,24 @@ export class ConnectionStore {
     return stmt.get(id) as SavedConnection | undefined;
   }
 
-  public save(name: string, driver: string, connectionString: string): SavedConnection {
+  public save(name: string, driver: string, connectionString: string, credentials?: string): SavedConnection {
     // Check if a connection with this name already exists
     const existing = this.db.prepare('SELECT * FROM connections WHERE name = ?').get(name) as SavedConnection | undefined;
     
     if (existing) {
-      const stmt = this.db.prepare('UPDATE connections SET driver = ?, connection_string = ? WHERE id = ?');
-      stmt.run(driver, connectionString, existing.id);
+      const stmt = this.db.prepare('UPDATE connections SET driver = ?, connection_string = ?, credentials = ? WHERE id = ?');
+      stmt.run(driver, connectionString, credentials || null, existing.id);
       return this.getById(existing.id)!;
     } else {
-      const stmt = this.db.prepare('INSERT INTO connections (name, driver, connection_string) VALUES (?, ?, ?)');
-      const info = stmt.run(name, driver, connectionString);
+      const stmt = this.db.prepare('INSERT INTO connections (name, driver, connection_string, credentials) VALUES (?, ?, ?, ?)');
+      const info = stmt.run(name, driver, connectionString, credentials || null);
       return this.getById(info.lastInsertRowid as number)!;
     }
   }
 
-  public update(id: number, name: string, driver: string, connectionString: string): SavedConnection {
-    const stmt = this.db.prepare('UPDATE connections SET name = ?, driver = ?, connection_string = ? WHERE id = ?');
-    stmt.run(name, driver, connectionString, id);
+  public update(id: number, name: string, driver: string, connectionString: string, credentials?: string): SavedConnection {
+    const stmt = this.db.prepare('UPDATE connections SET name = ?, driver = ?, connection_string = ?, credentials = ? WHERE id = ?');
+    stmt.run(name, driver, connectionString, credentials || null, id);
     return this.getById(id)!;
   }
 

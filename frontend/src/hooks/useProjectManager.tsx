@@ -116,7 +116,7 @@ export function useProjectManager({
         if (connCell) {
           const parts = connCell.content.split('||');
           let connStr = '';
-          if (parts.length === 3) {
+          if (parts.length >= 3) {
             connStr = parts[2];
           } else if (parts.length > 1) {
             connStr = parts.slice(1).join('||');
@@ -371,8 +371,11 @@ export function useProjectManager({
     toast.info('Ignored disk changes. Keeping current workspace cells.');
   }, [toast]);
 
-  const handleConnectionSaved = useCallback(async (newDriver: string, newConnId: number | 'new', newConnStr: string) => {
-    const updatedCells = cellsRef.current.map(c => c.type === 'connection' ? { ...c, content: `${newDriver}||${newConnId}||${newConnStr}` } : c);
+  const handleConnectionSaved = useCallback(async (newDriver: string, newConnId: number | 'new', newConnStr: string, activeProfileId?: string) => {
+    const cellContent = activeProfileId 
+      ? `${newDriver}||${newConnId}||${newConnStr}||${activeProfileId}`
+      : `${newDriver}||${newConnId}||${newConnStr}`;
+    const updatedCells = cellsRef.current.map(c => c.type === 'connection' ? { ...c, content: cellContent } : c);
     setCells(updatedCells);
     try {
       const idToSave = activeProjectIdRef.current || crypto.randomUUID();

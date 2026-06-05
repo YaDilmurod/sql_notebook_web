@@ -1,6 +1,35 @@
 import { Pool, PoolClient, types } from 'pg';
 import { IDatabaseDriver, QueryResult } from './types';
 
+function mapArrayRowsToObjects(result: any): { rows: Record<string, any>[], fields: any[] } {
+  if (!result || !result.fields) return { rows: [], fields: [] };
+  const seenNames = new Set<string>();
+  const uniqueFields = result.fields.map((f: any) => {
+    let name = f.name;
+    let counter = 1;
+    while (seenNames.has(name)) {
+      name = `${f.name}_${counter}`;
+      counter++;
+    }
+    seenNames.add(name);
+    return { ...f, name };
+  });
+
+  const rows = (result.rows || []).map((rowArray: any[]) => {
+    if (!Array.isArray(rowArray)) return rowArray;
+    const obj: Record<string, any> = {};
+    rowArray.forEach((val, idx) => {
+      const field = uniqueFields[idx];
+      if (field) {
+        obj[field.name] = val;
+      }
+    });
+    return obj;
+  });
+
+  return { rows, fields: uniqueFields };
+}
+
 // Force node-postgres to return date/time types as raw strings instead of converting to local JS Date objects.
 // This preserves the exact database-level representation and prevents timezone shifting.
 types.setTypeParser(1082, (val) => val); // DATE (e.g. "2026-05-17")
@@ -106,11 +135,12 @@ export class PostgresDriver implements IDatabaseDriver {
       await client.query('BEGIN');
       const prefix = 'DECLARE _sqlnb_cursor NO SCROLL CURSOR FOR ';
       await client.query(`${prefix}${query}`); // ignore-security
-      const result = await client.query(`FETCH ${maxRows + 1} FROM _sqlnb_cursor`); // ignore-security
+      const rawResult = await client.query({ text: `FETCH ${maxRows + 1} FROM _sqlnb_cursor`, rowMode: 'array' }); // ignore-security
       await client.query('CLOSE _sqlnb_cursor');
       await client.query('COMMIT');
 
-      let rows = result.rows || [];
+      const mapped = mapArrayRowsToObjects(rawResult);
+      let rows = mapped.rows;
       let hasMore = false;
       if (rows.length > maxRows) {
         hasMore = true;
@@ -119,7 +149,7 @@ export class PostgresDriver implements IDatabaseDriver {
 
       return {
         rows: sanitizeRows(rows),
-        fields: (result.fields || []).map((f: any) => ({ name: f.name, dataTypeID: f.dataTypeID, tableID: f.tableID || 0, columnID: f.columnID || 0 })),
+        fields: mapped.fields.map((f: any) => ({ name: f.name, dataTypeID: f.dataTypeID, tableID: f.tableID || 0, columnID: f.columnID || 0 })),
         rowCount: rows.length,
         command: 'SELECT',
         hasMore,
@@ -148,19 +178,20 @@ export class PostgresDriver implements IDatabaseDriver {
     let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
-      let result = await client.query(query);
+      let rawResult = await client.query({ text: query, rowMode: 'array' });
       
       // If multiple statements were executed, pg returns an array of results.
       // We take the last result to return to the user.
-      if (Array.isArray(result)) {
-        result = result[result.length - 1];
+      if (Array.isArray(rawResult)) {
+        rawResult = rawResult[rawResult.length - 1];
       }
 
+      const mapped = mapArrayRowsToObjects(rawResult);
       return {
-        rows: sanitizeRows(result.rows || []),
-        fields: (result.fields || []).map((f: any) => ({ name: f.name, dataTypeID: f.dataTypeID, tableID: f.tableID || 0, columnID: f.columnID || 0 })),
-        rowCount: result.rowCount ?? 0,
-        command: result.command || '',
+        rows: sanitizeRows(mapped.rows),
+        fields: mapped.fields.map((f: any) => ({ name: f.name, dataTypeID: f.dataTypeID, tableID: f.tableID || 0, columnID: f.columnID || 0 })),
+        rowCount: (rawResult as any).rowCount ?? 0,
+        command: (rawResult as any).command || '',
         hasMore: false,
       };
     } catch (err: any) {
@@ -229,10 +260,11 @@ export class PostgresDriver implements IDatabaseDriver {
     let queryError: any = undefined;
     try {
       pid = await this._trackPid(client);
-      const result = await client.query(query);
+      const rawResult = await client.query({ text: query, rowMode: 'array' });
+      const mapped = mapArrayRowsToObjects(rawResult);
       return { 
-        rows: sanitizeRows(result.rows || []),
-        fields: (result.fields || []).map((f: any) => ({ name: f.name }))
+        rows: sanitizeRows(mapped.rows),
+        fields: mapped.fields.map((f: any) => ({ name: f.name }))
       };
     } catch (err: any) {
       queryError = err;
@@ -263,12 +295,13 @@ export class PostgresDriver implements IDatabaseDriver {
       
       let hasMore = true;
       while (hasMore) {
-        const result = await client.query(`FETCH ${batchSize} FROM ${cursorName}`); // ignore-security
-        const rows = result.rows || [];
+        const rawResult = await client.query({ text: `FETCH ${batchSize} FROM ${cursorName}`, rowMode: 'array' }); // ignore-security
+        const mapped = mapArrayRowsToObjects(rawResult);
+        const rows = mapped.rows;
         if (rows.length === 0) {
           hasMore = false;
         } else {
-          await onBatch(sanitizeRows(rows), (result.fields || []).map((f: any) => ({ name: f.name })));
+          await onBatch(sanitizeRows(rows), mapped.fields.map((f: any) => ({ name: f.name })));
         }
       }
       
