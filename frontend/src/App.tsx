@@ -185,7 +185,7 @@ function App() {
     if (cellIdx === -1) return;
     const cell = cellsRef.current[cellIdx];
     
-    if (cell.type !== 'sql') return;
+    if (cell.type !== 'sql' && cell.type !== 'ducksql') return;
 
     // Clear active table filters for this cell when running the main query
     const idx = (() => {
@@ -207,7 +207,9 @@ function App() {
     
     try {
       const cellName = cell.name || `table_${cellIdx}`;
-      const res = await apiClient.execute(queryToRun, cellName);
+      const res = cell.type === 'ducksql'
+        ? await apiClient.executeDuckDb(queryToRun, cellName)
+        : await apiClient.execute(queryToRun, cellName);
       
       if (res.error) {
         const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
@@ -342,7 +344,7 @@ function App() {
       setIsRunningAll(true);
     }
     
-    const sqlCells = cellsRef.current.filter(c => c.type === 'sql');
+    const sqlCells = cellsRef.current.filter(c => c.type === 'sql' || c.type === 'ducksql');
     if (sqlCells.length > 0) {
       for (const cell of sqlCells) {
         await executeCell(cell.id);

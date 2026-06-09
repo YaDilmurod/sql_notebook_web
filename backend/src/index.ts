@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { PostgresDriver } from './drivers/postgres';
+import { DuckDbDriver } from './drivers/duckdb';
 import { IDatabaseDriver } from './drivers/types';
 import { buildAggregationQuery } from './engines/chart-engine';
 import { buildSummaryQuery } from './engines/summary-engine';
@@ -83,6 +84,7 @@ app.delete('/projects/:id', (c) => {
 
 // Global state for a single user
 let globalDriver: IDatabaseDriver | null = null;
+let globalDuckDbDriver = new DuckDbDriver();
 let currentDbName: string = '';
 let isExecuting: boolean = false;
 const resultStore = new Map<string, { query: string; rows: any[]; columns: string[] }>();
@@ -463,6 +465,146 @@ app.post('/execute', async (c) => {
       hasMore: result.hasMore || false,
       maxRows,
       totalRowCount,
+    });
+  } catch (err: any) {
+    isExecuting = false;
+    return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start, query });
+  }
+});
+
+app.get('/api/fs/suggest', async (c) => {
+  try {
+    const inputPath = c.req.query('path') || '';
+    
+    // If the user types a bare filename (no slashes) and it's at least 3 chars, perform a fast local search
+    if (inputPath.length >= 3 && !inputPath.includes('/') && !inputPath.includes('\\\\')) {
+      try {
+        const { execSync } = require('child_process');
+        // Ignore node_modules and .git, search for matching filename
+        const projectRoot = path.resolve(__dirname, '../../');
+        const cmd = `find . -type f -not -path "*/node_modules/*" -not -path "*/.git/*" -iname "*${inputPath}*" | head -n 20`;
+        const output = execSync(cmd, { encoding: 'utf-8', cwd: projectRoot });
+        const lines = output.split('\\n').filter((l: string) => l.trim().length > 0);
+        
+        if (lines.length > 0) {
+          const suggestions = lines.map((l: string) => {
+            const fullPath = path.resolve(projectRoot, l);
+            return {
+              name: path.basename(l),
+              isDirectory: false,
+              path: fullPath
+            };
+          });
+          return c.json({ suggestions });
+        }
+      } catch (e) {
+        // Fall back to regular logic if find fails
+      }
+    }
+
+    // Default to os homedir if empty
+    let searchPath = inputPath;
+    if (!searchPath) {
+      searchPath = os.homedir();
+    }
+    
+    // Resolve absolute path
+    const resolvedPath = path.resolve(searchPath);
+    let dirToRead = resolvedPath;
+    let filePrefix = '';
+    
+    try {
+      const stats = fs.statSync(resolvedPath);
+      if (!stats.isDirectory()) {
+        dirToRead = path.dirname(resolvedPath);
+        filePrefix = path.basename(resolvedPath);
+      } else if (!inputPath.endsWith(path.sep) && inputPath.length > 0) {
+        // If it's a directory but user hasn't typed the trailing slash, 
+        // they might still be typing the directory name itself
+        dirToRead = path.dirname(resolvedPath);
+        filePrefix = path.basename(resolvedPath);
+      }
+    } catch {
+      // Path doesn't exist yet, we are typing a filename
+      dirToRead = path.dirname(resolvedPath);
+      filePrefix = path.basename(resolvedPath);
+    }
+
+    if (!fs.existsSync(dirToRead)) {
+      return c.json({ suggestions: [] });
+    }
+
+    const files = fs.readdirSync(dirToRead, { withFileTypes: true });
+    
+    const suggestions = files
+      .filter(f => !filePrefix || f.name.toLowerCase().startsWith(filePrefix.toLowerCase()))
+      .filter(f => !f.name.startsWith('.')) // hide hidden files
+      .map(f => {
+        const isDir = f.isDirectory();
+        return {
+          name: f.name,
+          isDirectory: isDir,
+          path: path.join(dirToRead, f.name) + (isDir ? path.sep : '')
+        };
+      });
+      
+    // Sort directories first, then alphabetical
+    suggestions.sort((a, b) => {
+      if (a.isDirectory && !b.isDirectory) return -1;
+      if (!a.isDirectory && b.isDirectory) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return c.json({ suggestions: suggestions.slice(0, 50) });
+  } catch (err: any) {
+    return c.json({ error: err.message, suggestions: [] });
+  }
+});
+
+app.post('/execute-duckdb', async (c) => {
+  const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr } = await c.req.json();
+  const start = performance.now();
+  try {
+    const cleanQuery = cleanTrailingSemicolons(query);
+    const withoutComments = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
+    const isSelect = /^(SELECT|WITH|VALUES|TABLE|\()/i.test(withoutComments);
+    
+    let finalQuery = cleanQuery;
+    if (isSelect && (sortColumn || filterExpr)) {
+      let wrapper = `SELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_wrapped`;
+      if (filterExpr) {
+        wrapper += `\nWHERE ${filterExpr}`;
+      }
+      if (sortColumn) {
+        const safeSortCol = sortColumn.replace(/"/g, '""');
+        const safeSortDir = String(sortDirection).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+        wrapper += `\nORDER BY "${safeSortCol}" ${safeSortDir} NULLS LAST`;
+      }
+      finalQuery = wrapper;
+    }
+
+    isExecuting = true;
+    const result = isSelect 
+      ? await globalDuckDbDriver.executeSelect(finalQuery, maxRows)
+      : await globalDuckDbDriver.executeStatement(finalQuery);
+    isExecuting = false;
+      
+    if (result.rows && result.fields) {
+      resultStore.set(cellName, { 
+        query: cleanQuery, 
+        rows: result.rows, 
+        columns: result.fields.map((f: any) => f.name) 
+      });
+    }
+
+    return c.json({
+      rows: result.rows || [],
+      fields: result.fields || [],
+      rowCount: result.rowCount ?? 0,
+      command: result.command || 'QUERY',
+      elapsedMs: performance.now() - start,
+      hasMore: result.hasMore || false,
+      maxRows,
     });
   } catch (err: any) {
     isExecuting = false;

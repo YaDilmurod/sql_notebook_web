@@ -368,10 +368,92 @@ const TableContainer: React.FC<TableContainerProps> = ({
       setIsDragging(false);
     };
     window.addEventListener('mouseup', handleMouseUp);
+
+    let animationFrameId: number;
+    let lastMousePos = { x: 0, y: 0, metaKey: false };
+    let lastScrollTime = 0;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      lastMousePos = { x: e.clientX, y: e.clientY, metaKey: e.metaKey || e.ctrlKey };
+    };
+
+    const checkAutoScroll = (time: number) => {
+      if (!isDragging || !gridRef.current) return;
+      
+      if (!lastScrollTime) lastScrollTime = time;
+      const dt = time - lastScrollTime;
+      lastScrollTime = time;
+
+      const { x: clientX, y: clientY } = lastMousePos;
+      const rect = gridRef.current.getBoundingClientRect();
+      const scrollSpeed = 0.8; // px per ms
+      const scrollAmount = scrollSpeed * dt;
+      const threshold = 50;
+
+      let dx = 0;
+      let dy = 0;
+
+      if (clientY < rect.top + threshold) {
+        dy = -scrollAmount * Math.max(1, (rect.top + threshold - clientY) / threshold);
+      } else if (clientY > rect.bottom - threshold) {
+        dy = scrollAmount * Math.max(1, (clientY - (rect.bottom - threshold)) / threshold);
+      }
+
+      if (clientX < rect.left + threshold) {
+        dx = -scrollAmount * Math.max(1, (rect.left + threshold - clientX) / threshold);
+      } else if (clientX > rect.right - threshold) {
+        dx = scrollAmount * Math.max(1, (clientX - (rect.right - threshold)) / threshold);
+      }
+
+      if (dx !== 0 || dy !== 0) {
+        gridRef.current.scrollBy(dx, dy);
+        
+        // Auto-select cell under cursor when scrolling
+        const el = document.elementFromPoint(clientX, clientY);
+        const td = el?.closest('td[data-row][data-col]');
+        if (td && dragStartCell.current) {
+          const rowStr = td.getAttribute('data-row');
+          const col = td.getAttribute('data-col');
+          if (rowStr && col) {
+            const row = parseInt(rowStr, 10);
+            
+            const startRow = Math.min(dragStartCell.current.row, row);
+            const endRow = Math.max(dragStartCell.current.row, row);
+            const startColIdx = Math.min(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+            const endColIdx = Math.max(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
+
+            const nextSelection = new Set<string>();
+            if (lastMousePos.metaKey && baseSelection.current && baseSelection.current.size > 0) {
+              baseSelection.current.forEach(k => nextSelection.add(k));
+            }
+
+            for (let r = startRow; r <= endRow; r++) {
+              for (let cIdx = startColIdx; cIdx <= endColIdx; cIdx++) {
+                const c = headers[cIdx];
+                if (c) nextSelection.add(`${r}:${c}`);
+              }
+            }
+            setSelectedCells(nextSelection);
+          }
+        }
+      }
+      
+      animationFrameId = requestAnimationFrame(checkAutoScroll);
+    };
+
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      lastScrollTime = performance.now();
+      animationFrameId = requestAnimationFrame(checkAutoScroll);
+    }
+
     return () => {
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      cancelAnimationFrame(animationFrameId);
     };
-  }, []);
+  }, [isDragging, headers]);
 
   const handleSelectAll = useCallback(() => {
     const totalCells = rows.length * headers.length;

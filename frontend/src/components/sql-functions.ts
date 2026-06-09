@@ -8,7 +8,7 @@ export interface SqlFunctionDef {
     exampleResult?: string; // Expected output result for the example
 }
 
-export const SQL_FUNCTIONS: SqlFunctionDef[] = [
+export const POSTGRESQL_FUNCTIONS: SqlFunctionDef[] = [
     // ── String Functions ──
     { name: 'CONCAT', category: 'String Functions', insertText: "CONCAT(${1:str1}, ${2:str2})", syntax: "CONCAT('A', 'B')", doc: 'Concatenates two or more strings.', example: "SELECT CONCAT('Hello', ' ', 'World');", exampleResult: "'Hello World'" },
     { name: 'LENGTH', category: 'String Functions', insertText: 'LENGTH(${1:string})', syntax: "LENGTH(string)", doc: 'Returns the number of characters in a string.', example: "SELECT LENGTH('Hello');", exampleResult: "5" },
@@ -161,6 +161,55 @@ export const SQL_FUNCTIONS: SqlFunctionDef[] = [
     { name: 'DISTINCT ON', category: 'Keywords & Clauses', insertText: 'DISTINCT ON (${1:expression}) ${2:column}', syntax: 'SELECT DISTINCT ON (expression1, ...) column1, ... FROM table_name ORDER BY expression1, ...;', doc: 'Keeps only the first row of each set of rows where the given expressions evaluate to equal. Usually combined with ORDER BY to determine which row is kept.', example: 'SELECT DISTINCT ON (location) location, name, salary FROM employees ORDER BY location, salary DESC;', exampleResult: "location | name  | salary\n---------+-------+-------\nNY       | Alice | 120000\nSF       | Bob   | 150000" }
 ];
 
-export function getSqlFunctions(): SqlFunctionDef[] {
-    return SQL_FUNCTIONS;
+export const DUCKDB_FUNCTIONS: SqlFunctionDef[] = [
+    // ── Input/Output Functions ──
+    { name: 'read_csv_auto', category: 'Input/Output', insertText: "read_csv_auto('${1:path/to/file.csv}')", syntax: "read_csv_auto('path')", doc: 'Automatically infers schema and reads a CSV file.', example: "SELECT * FROM read_csv_auto('data.csv');", exampleResult: "Table data" },
+    { name: 'read_parquet', category: 'Input/Output', insertText: "read_parquet('${1:path/to/file.parquet}')", syntax: "read_parquet('path')", doc: 'Reads a Parquet file.', example: "SELECT * FROM read_parquet('data.parquet');", exampleResult: "Table data" },
+    { name: 'read_json_auto', category: 'Input/Output', insertText: "read_json_auto('${1:path/to/file.json}')", syntax: "read_json_auto('path')", doc: 'Automatically infers schema and reads a JSON file.', example: "SELECT * FROM read_json_auto('data.json');", exampleResult: "Table data" },
+    { name: 'st_read', category: 'Input/Output', insertText: "st_read('${1:path/to/file.xlsx}', layer='${2:Sheet1}')", syntax: "st_read('path/to/file.xlsx', layer='sheet_name')", doc: 'Reads Excel (XLSX) or spatial files directly.', example: "SELECT * FROM st_read('data.xlsx', layer='Sheet1');", exampleResult: "Table data" },
+    
+    // ── String Functions ──
+    { name: 'CONCAT', category: 'String Functions', insertText: "CONCAT(${1:str1}, ${2:str2})", syntax: "CONCAT('A', 'B')", doc: 'Concatenates two or more strings.', example: "SELECT CONCAT('Hello', ' ', 'World');", exampleResult: "'Hello World'" },
+    { name: 'LENGTH', category: 'String Functions', insertText: 'LENGTH(${1:string})', syntax: "LENGTH(string)", doc: 'Returns the number of characters in a string.', example: "SELECT LENGTH('Hello');", exampleResult: "5" },
+    { name: 'LOWER', category: 'String Functions', insertText: 'LOWER(${1:string})', syntax: "LOWER(string)", doc: 'Converts string to lower case.', example: "SELECT LOWER('HELLO');", exampleResult: "'hello'" },
+    { name: 'UPPER', category: 'String Functions', insertText: 'UPPER(${1:string})', syntax: "UPPER(string)", doc: 'Converts string to upper case.', example: "SELECT UPPER('hello');", exampleResult: "'HELLO'" },
+    { name: 'REGEXP_EXTRACT', category: 'String Functions', insertText: "REGEXP_EXTRACT(${1:string}, ${2:pattern})", syntax: "REGEXP_EXTRACT(string, pattern)", doc: 'Extracts the first substring matching a regular expression.', example: "SELECT REGEXP_EXTRACT('abc123def', '[0-9]+');", exampleResult: "'123'" },
+
+    // ── Numeric Functions ──
+    { name: 'ABS', category: 'Numeric Functions', insertText: 'ABS(${1:value})', syntax: "ABS(numeric)", doc: 'Absolute value.', example: "SELECT ABS(-17.4);", exampleResult: "17.4" },
+    { name: 'ROUND', category: 'Numeric Functions', insertText: 'ROUND(${1:value}, ${2:decimals})', syntax: "ROUND(numeric, decimals)", doc: 'Rounds to given decimal places.', example: "SELECT ROUND(42.4382, 2);", exampleResult: "42.44" },
+    { name: 'RANDOM', category: 'Numeric Functions', insertText: 'RANDOM()', syntax: "RANDOM()", doc: 'Returns a random value between 0.0 and 1.0.', example: "SELECT RANDOM();", exampleResult: "0.3571... (random float between 0 and 1)" },
+
+    // ── Date/Time Functions ──
+    { name: 'NOW', category: 'Date/Time Functions', insertText: 'NOW()', syntax: "NOW()", doc: 'Returns the current date and time.', example: "SELECT NOW();", exampleResult: "2026-05-25 15:00:31.123+05" },
+    { name: 'CURRENT_DATE', category: 'Date/Time Functions', insertText: 'CURRENT_DATE', syntax: "CURRENT_DATE", doc: 'Returns the current date.', example: "SELECT CURRENT_DATE;", exampleResult: "2026-05-25" },
+    { name: 'DATE_TRUNC', category: 'Date/Time Functions', insertText: "DATE_TRUNC('${1:month}', ${2:column})", syntax: "DATE_TRUNC('month', timestamp)", doc: 'Truncates timestamp to specified precision.', example: "SELECT DATE_TRUNC('month', TIMESTAMP '2026-05-21 14:30:00');", exampleResult: "2026-05-01 00:00:00" },
+    { name: 'EPOCH_MS', category: 'Date/Time Functions', insertText: 'EPOCH_MS(${1:ms})', syntax: "EPOCH_MS(ms)", doc: 'Converts milliseconds since epoch to timestamp.', example: "SELECT EPOCH_MS(1685000000000);", exampleResult: "2023-05-25 07:33:20" },
+
+    // ── List/Array Functions ──
+    { name: 'LIST_FILTER', category: 'List/Array Functions', insertText: "LIST_FILTER(${1:list}, ${2:x -> x > 0})", syntax: "LIST_FILTER(list, lambda)", doc: 'Filters elements of a list according to a lambda function.', example: "SELECT LIST_FILTER([1, 2, 3], x -> x > 1);", exampleResult: "[2, 3]" },
+    { name: 'LIST_TRANSFORM', category: 'List/Array Functions', insertText: "LIST_TRANSFORM(${1:list}, ${2:x -> x * 2})", syntax: "LIST_TRANSFORM(list, lambda)", doc: 'Applies a lambda function to all elements of a list.', example: "SELECT LIST_TRANSFORM([1, 2, 3], x -> x * 2);", exampleResult: "[2, 4, 6]" },
+    { name: 'UNNEST', category: 'List/Array Functions', insertText: 'UNNEST(${1:list})', syntax: "UNNEST(list)", doc: 'Expands array elements into individual rows.', example: "SELECT * FROM UNNEST([1, 2]);", exampleResult: "1\n2" },
+
+    // ── Aggregations ──
+    { name: 'COUNT', category: 'Aggregations', insertText: 'COUNT(${1:*})', syntax: "COUNT(*)", doc: 'Returns the number of input rows.', example: "SELECT COUNT(*) FROM users;", exampleResult: "5 (if 5 rows match)" },
+    { name: 'SUM', category: 'Aggregations', insertText: 'SUM(${1:column})', syntax: "SUM(column)", doc: 'Returns the sum of all input values.', example: "SELECT SUM(salary) FROM employees;", exampleResult: "500000" },
+    { name: 'AVG', category: 'Aggregations', insertText: 'AVG(${1:column})', syntax: "AVG(column)", doc: 'Returns the average of all input values.', example: "SELECT AVG(age) FROM users;", exampleResult: "34.5" },
+    { name: 'STRING_AGG', category: 'Aggregations', insertText: "STRING_AGG(${1:column}, ${2:', '})", syntax: "STRING_AGG(column, ', ')", doc: 'Concatenates values into a string with delimiter.', example: "SELECT STRING_AGG(name, ', ') FROM users;", exampleResult: "'Alice, Bob, Charlie'" },
+    { name: 'LIST', category: 'Aggregations', insertText: 'LIST(${1:column})', syntax: "LIST(column)", doc: 'Collects values into a list (DuckDB alias for array_agg).', example: "SELECT LIST(id) FROM users;", exampleResult: "[1, 2, 3]" },
+
+    // ── Window Functions ──
+    { name: 'ROW_NUMBER', category: 'Window Functions', insertText: 'ROW_NUMBER() OVER (${1:ORDER BY column})', syntax: "ROW_NUMBER() OVER (...)", doc: 'Sequential row number within partition.', example: "SELECT name, ROW_NUMBER() OVER (ORDER BY name) FROM users;", exampleResult: "Alice: 1, Bob: 2, Charlie: 3" },
+    { name: 'RANK', category: 'Window Functions', insertText: 'RANK() OVER (${1:ORDER BY column})', syntax: "RANK() OVER (...)", doc: 'Rank with gaps for ties.', example: "SELECT score, RANK() OVER (ORDER BY score DESC) FROM tests;", exampleResult: "100: 1, 95: 2, 95: 2, 90: 4" },
+    
+    // ── DuckDB Utility ──
+    { name: 'INSTALL', category: 'Utility', insertText: "INSTALL ${1:spatial};", syntax: "INSTALL extension_name", doc: 'Downloads and installs a DuckDB extension.', example: "INSTALL spatial;", exampleResult: "Extension installed" },
+    { name: 'LOAD', category: 'Utility', insertText: "LOAD ${1:spatial};", syntax: "LOAD extension_name", doc: 'Loads a previously installed DuckDB extension.', example: "LOAD spatial;", exampleResult: "Extension loaded" }
+];
+
+export function getSqlFunctions(dialect: 'postgresql' | 'duckdb' = 'postgresql'): SqlFunctionDef[] {
+    if (dialect === 'duckdb') {
+        return DUCKDB_FUNCTIONS;
+    }
+    return POSTGRESQL_FUNCTIONS;
 }

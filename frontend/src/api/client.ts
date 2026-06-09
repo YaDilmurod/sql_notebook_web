@@ -233,6 +233,37 @@ export const apiClient = {
     });
   },
 
+  async executeDuckDb(
+    query: string, 
+    cellName: string, 
+    sortColumn?: string, 
+    sortDirection?: string, 
+    filterExpr?: string, 
+    profile?: boolean,
+    maxRows = 500,
+    profileColumn?: string
+  ): Promise<ExecuteResult> {
+    return withAutoReconnect(async () => {
+      const res = await fetch(`${API_BASE}/execute-duckdb`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
+      });
+      const data = await res.json();
+      if (data) {
+        data.query = query;
+        if (!data.error) {
+          if (sortColumn && sortDirection && sortDirection !== 'RESET') {
+            data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
+          } else {
+            data.currentSort = null;
+          }
+        }
+      }
+      return data;
+    });
+  },
+
   async cancelQuery(): Promise<{ success: boolean; error?: string }> {
     try {
       const res = await fetch(`${API_BASE}/cancel`, {
@@ -364,5 +395,16 @@ export const apiClient = {
 
   setLastProjectSaveTimestamp(ts: number | null) {
     lastProjectSaveTimestamp = ts;
+  },
+
+  async suggestFilePaths(path: string): Promise<{ name: string, path: string, isDirectory: boolean }[]> {
+    try {
+      const res = await fetch(`${API_BASE}/api/fs/suggest?path=${encodeURIComponent(path)}`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.suggestions || [];
+    } catch {
+      return [];
+    }
   }
 };

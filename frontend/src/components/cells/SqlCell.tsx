@@ -147,7 +147,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
       let matched: Suggestion[];
 
       if (isCast) {
-        const sqlTypes: Suggestion[] = getSqlFunctions()
+        const sqlTypes: Suggestion[] = getSqlFunctions('postgresql')
           .filter(f => f.category === 'Data Types')
           .map(f => ({ label: f.name, kind: 'type' }));
         matched = sortSuggestions(sqlTypes.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
@@ -258,8 +258,8 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             });
             
             // Add functions/keywords
-            getSqlFunctions().forEach(f => {
-              list.push({ label: f.name, kind: 'keyword' });
+            getSqlFunctions('postgresql').forEach(f => {
+              list.push({ label: f.name, kind: 'keyword', description: f.doc });
             });
             const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'IN', 'IS NULL', 'IS NOT NULL', 'NULL', 'DISTINCT', 'DISTINCT ON', 'WITH', 'UNION', 'ALL'];
             keywords.forEach(k => list.push({ label: k, kind: 'keyword' }));
@@ -325,10 +325,10 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     if (!textarea) return;
     
     // Insert text
-    let insertText = suggestion.label;
+    let insertText = suggestion.insertText || suggestion.label;
     
     // For functions, add parens if not present (only if the function definition starts with 'name(')
-    const funcDef = getSqlFunctions().find(f => f.name === suggestion.label);
+    const funcDef = getSqlFunctions('postgresql').find(f => f.name === suggestion.label);
     const needsParens = funcDef && funcDef.insertText.startsWith(funcDef.name + '(');
     if (suggestion.kind === 'keyword' && needsParens) {
        insertText += '()';

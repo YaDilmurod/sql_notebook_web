@@ -16,7 +16,7 @@ interface NotebookProps {
   onShowHistory?: (cellId: string) => void;
 }
 
-const INSERTABLE_TYPES: CellType[] = ['sql', 'information', 'chart', 'summary'];
+const INSERTABLE_TYPES: CellType[] = ['sql', 'ducksql', 'information', 'chart', 'summary'];
 
 const Notebook: React.FC<NotebookProps> = ({ 
   cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,

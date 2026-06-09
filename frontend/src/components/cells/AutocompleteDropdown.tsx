@@ -3,6 +3,8 @@ import React, { useEffect, useRef } from 'react';
 export interface Suggestion {
   label: string;
   kind: 'keyword' | 'table' | 'view' | 'materialized_view' | 'column' | 'type' | 'schema';
+  description?: string;
+  insertText?: string;
 }
 
 interface AutocompleteDropdownProps {
@@ -55,9 +57,9 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
         border: '1px solid var(--border-color)',
         borderRadius: 'var(--border-radius-sm)',
         boxShadow: '0 4px 12px color-mix(in srgb, var(--bg-app) 50%, transparent)',
-        maxHeight: '200px',
+        maxHeight: '300px', // slightly taller for descriptions
         overflowY: 'auto',
-        minWidth: '200px',
+        minWidth: '250px', // slightly wider for descriptions
         fontFamily: 'var(--font-mono)',
         fontSize: 'var(--text-md)',
         ...style
@@ -68,13 +70,13 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
           key={idx}
           onClick={() => onSelect(suggestion)}
           style={{
-            padding: '6px 12px',
+            padding: '8px 12px', // slightly taller padding
             cursor: 'pointer',
             backgroundColor: idx === selectedIndex ? 'var(--bg-surface-hover)' : 'transparent',
             color: idx === selectedIndex ? 'var(--text-main)' : 'var(--text-muted)',
             display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
+            flexDirection: 'column',
+            gap: '4px',
           }}
           onMouseEnter={(e) => {
             (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-surface-hover)';
@@ -85,23 +87,36 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
             }
           }}
         >
-          <span style={{ 
-            fontSize: 'var(--text-xs)', 
-            textTransform: 'uppercase', 
-            padding: '2px 4px', 
-            borderRadius: 'var(--border-radius-sm)',
-            backgroundColor: suggestion.kind === 'keyword' ? 'var(--primary)' : 
-                             suggestion.kind === 'table' ? 'var(--success)' : 
-                             suggestion.kind === 'view' ? 'var(--primary)' : 
-                             suggestion.kind === 'materialized_view' ? 'var(--danger)' : 
-                             suggestion.kind === 'type' ? 'var(--primary)' : 
-                             suggestion.kind === 'schema' ? 'var(--primary)' : 'var(--warning)',
-            color: 'var(--bg-app)',
-            fontWeight: 600
-          }}>
-            {suggestion.kind === 'materialized_view' ? 'matview' : suggestion.kind}
-          </span>
-          {suggestion.label}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ 
+              fontSize: 'var(--text-xs)', 
+              textTransform: 'uppercase', 
+              padding: '2px 4px', 
+              borderRadius: 'var(--border-radius-sm)',
+              backgroundColor: suggestion.kind === 'keyword' ? 'var(--primary)' : 
+                               suggestion.kind === 'table' ? 'var(--success)' : 
+                               suggestion.kind === 'view' ? 'var(--primary)' : 
+                               suggestion.kind === 'materialized_view' ? 'var(--danger)' : 
+                               suggestion.kind === 'type' ? 'var(--primary)' : 
+                               suggestion.kind === 'schema' ? 'var(--primary)' : 'var(--warning)',
+              color: 'var(--bg-app)',
+              fontWeight: 600,
+              minWidth: 'max-content'
+            }}>
+              {suggestion.kind === 'materialized_view' ? 'matview' : suggestion.kind}
+            </span>
+            <span style={{ fontWeight: 500, color: 'var(--text-main)' }}>{suggestion.label}</span>
+          </div>
+          {suggestion.description && (
+            <div style={{ 
+              fontSize: 'var(--text-xs)', 
+              color: 'var(--text-muted)', 
+              paddingLeft: '2px',
+              fontFamily: 'var(--font-sans)' // use sans for readable descriptions
+            }}>
+              {suggestion.description}
+            </div>
+          )}
         </div>
       ))}
     </div>

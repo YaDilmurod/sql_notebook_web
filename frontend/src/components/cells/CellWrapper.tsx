@@ -4,6 +4,7 @@ import type { CellData } from '../../types';
 import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
 import InformationCell from './InformationCell';
 import SqlCell from './SqlCell';
+import DuckSqlCell from './DuckSqlCell';
 import ChartCell from './ChartCell';
 import SummaryCell from './SummaryCell';
 
@@ -138,7 +139,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   }, [disabled, cell.id, cell.type, updateCell, executeCell, idx, cell.content]);
 
   const prettifySql = React.useCallback(() => {
-    if (cell.type !== 'sql') return;
+    if (cell.type !== 'sql' && cell.type !== 'ducksql') return;
     const currentValue = cell.content || '';
     if (!currentValue.trim()) return;
     try {
@@ -188,6 +189,19 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         />
       );
     }
+    if (cell.type === 'ducksql') {
+      return (
+        <DuckSqlCell 
+          cell={cell} 
+          updateCell={updateCell} 
+          idx={idx} 
+          isConnected={isConnected} 
+          onPreviewTable={onPreviewTable}
+          runSql={runSql}
+          isActive={activeCellId === cell.id}
+        />
+      );
+    }
     if (cell.type === 'chart') {
       return <ChartCell cell={cell} updateCell={updateCell} cells={cells} idx={idx} />;
     }
@@ -200,7 +214,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'flex-start', position: 'relative' }}>
       <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', zIndex: 10 }}>
-        {!isToolbarVisible && (cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+        {!isToolbarVisible && (cell.type === 'sql' || cell.type === 'ducksql' || cell.type === 'chart' || cell.type === 'summary') && (
           <>
             <button
               onClick={async (e) => {
@@ -215,7 +229,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
                   runSql();
                 }
               }}
-              title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
+              title={cell._lastStatus?.type === 'running' ? "Stop Query" : ((cell.type === 'sql' || cell.type === 'ducksql') ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
               style={{
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--border-color)',
@@ -284,7 +298,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         </div>
         
         {/* Interactive Cell Name Display (matches project name style) */}
-        {cell.type === 'sql' && (
+        {(cell.type === 'sql' || cell.type === 'ducksql') && (
           <div 
             onClick={() => {
               setTempName(cell.name || `table_${idx}`);
@@ -300,7 +314,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         )}
 
         {/* Run Button (placed after initial buttons on the left to avoid toast overlap) */}
-        {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+        {(cell.type === 'sql' || cell.type === 'ducksql' || cell.type === 'chart' || cell.type === 'summary') && (
           <div style={{ display: 'flex', alignItems: 'center', marginLeft: '12px' }}>
             <button 
               className="btn-action btn-run-cell" 
@@ -317,7 +331,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
               }}
               onMouseEnter={() => setIsRunHovered(true)}
               onMouseLeave={() => setIsRunHovered(false)}
-              title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
+              title={cell._lastStatus?.type === 'running' ? "Stop Query" : ((cell.type === 'sql' || cell.type === 'ducksql') ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
               style={{ 
                 color: cell._lastStatus?.type === 'running' 
                   ? (isRunHovered ? 'var(--danger)' : 'var(--text-muted)')
@@ -363,13 +377,13 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         <div className="cell-actions">
           {/* Cell specific actions go here (Run, Refresh, etc) */}
 
-          {cell.type === 'sql' && onShowHistory && (
+          {(cell.type === 'sql' || cell.type === 'ducksql') && onShowHistory && (
             <button className="btn-action" onClick={() => onShowHistory(cell.id)} title="View run history for this cell" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <History size={14} /> History
             </button>
           )}
 
-          {cell.type === 'sql' && (
+          {(cell.type === 'sql' || cell.type === 'ducksql') && (
             <button className="btn-action" onClick={prettifySql} title="Format SQL (Prettify)">Prettify</button>
           )}
           
