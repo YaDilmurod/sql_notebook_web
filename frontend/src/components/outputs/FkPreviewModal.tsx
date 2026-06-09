@@ -25,6 +25,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
   const [sortColumn, setSortColumn] = useState<string | undefined>(undefined);
   const [sortDirection, setSortDirection] = useState<string | undefined>(undefined);
   const [filterExpr, setFilterExpr] = useState<string | undefined>(undefined);
+  const [lastStatus, setLastStatus] = useState<{ type: 'running' | 'success' | 'error', text: string } | undefined>(undefined);
 
   const current = history[history.length - 1];
   const { schema, table, column, value } = current;
@@ -34,7 +35,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
   const safeCol = `"${column.replace(/"/g, '""')}"`;
   const safeValue = String(value).replace(/'/g, "''");
   
-  const fkQuery = `SELECT * FROM ${safeTable} WHERE ${safeCol}::text = '${safeValue}' LIMIT 200`;
+  const fkQuery = `SELECT * FROM ${safeTable} WHERE ${safeCol}::text = '${safeValue}'`;
 
   useEffect(() => {
     return () => {
@@ -44,19 +45,23 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
 
   useEffect(() => {
     let active = true;
-    apiClient.execute(fkQuery, 'fk-preview', sortColumn, sortDirection, filterExpr)
+    if (!data) setLoading(true);
+    apiClient.execute(fkQuery, 'fk-preview', sortColumn, sortDirection, filterExpr, undefined, 200)
       .then((res) => {
         if (!active) return;
         if (res.error) {
           setError(res.error);
+          setLastStatus({ type: 'error', text: 'Failed' });
         } else {
           setData(res);
+          setLastStatus({ type: 'success', text: 'Success' });
         }
         setLoading(false);
       })
       .catch((err) => {
         if (!active) return;
         setError(err.message || String(err));
+        setLastStatus({ type: 'error', text: 'Failed' });
         setLoading(false);
       });
       
@@ -72,6 +77,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
     setSortColumn(undefined);
     setSortDirection(undefined);
     setFilterExpr(undefined);
+    setLastStatus(undefined);
     clearActiveFilter(99999);
     setHistory((prev) => [...prev, { schema: newSchema, table: newTable, column: newColumn, value: newValue }]);
   };
@@ -84,6 +90,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
       setSortColumn(undefined);
       setSortDirection(undefined);
       setFilterExpr(undefined);
+      setLastStatus(undefined);
       clearActiveFilter(99999);
       setHistory((prev) => prev.slice(0, -1));
     }
@@ -91,13 +98,13 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
 
   const handleSort = (colName: string, direction: string) => {
     const isReset = direction === 'RESET';
-    setLoading(true);
+    setLastStatus({ type: 'running', text: 'Sorting...' });
     setSortColumn(isReset ? undefined : colName);
     setSortDirection(isReset ? undefined : direction);
   };
 
   const handleFilter = (expr: string) => {
-    setLoading(true);
+    setLastStatus({ type: 'running', text: 'Filtering...' });
     setFilterExpr(expr || undefined);
   };
 
@@ -206,6 +213,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
               onFilter={handleFilter}
               onProfile={handleProfileColumn}
               tableName={fullTableName}
+              lastStatus={lastStatus}
             />
           </div>
         )}

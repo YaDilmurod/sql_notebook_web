@@ -152,6 +152,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
   const dragStartCell = useRef<{ row: number; col: string } | null>(null);
   const lastClickedCell = useRef<{ row: number; col: string } | null>(null);
   const baseSelection = useRef<Set<string>>(new Set());
+  const currentMousePos = useRef<{ x: number; y: number; metaKey: boolean } | null>(null);
 
   // --- 1.1. Pagination States ---
   const [currentPage, setCurrentPage] = useState(0);
@@ -296,6 +297,8 @@ const TableContainer: React.FC<TableContainerProps> = ({
       if (e.button !== 0) return; // Only trigger selection on left-click
       
       e.preventDefault();
+      containerRef.current?.focus({ preventScroll: true });
+      currentMousePos.current = { x: e.clientX, y: e.clientY, metaKey: e.metaKey || e.ctrlKey };
       setIsDragging(true);
       const key = getCellKey(row, col);
       const isMetaKey = e.metaKey || e.ctrlKey;
@@ -366,26 +369,26 @@ const TableContainer: React.FC<TableContainerProps> = ({
   useEffect(() => {
     const handleMouseUp = () => {
       setIsDragging(false);
+      currentMousePos.current = null;
     };
     window.addEventListener('mouseup', handleMouseUp);
 
     let animationFrameId: number;
-    let lastMousePos = { x: 0, y: 0, metaKey: false };
     let lastScrollTime = 0;
 
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging) return;
-      lastMousePos = { x: e.clientX, y: e.clientY, metaKey: e.metaKey || e.ctrlKey };
+      currentMousePos.current = { x: e.clientX, y: e.clientY, metaKey: e.metaKey || e.ctrlKey };
     };
 
     const checkAutoScroll = (time: number) => {
-      if (!isDragging || !gridRef.current) return;
+      if (!isDragging || !gridRef.current || !currentMousePos.current) return;
       
       if (!lastScrollTime) lastScrollTime = time;
       const dt = time - lastScrollTime;
       lastScrollTime = time;
 
-      const { x: clientX, y: clientY } = lastMousePos;
+      const { x: clientX, y: clientY, metaKey } = currentMousePos.current;
       const rect = gridRef.current.getBoundingClientRect();
       const scrollSpeed = 0.8; // px per ms
       const scrollAmount = scrollSpeed * dt;
@@ -424,7 +427,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
             const endColIdx = Math.max(headers.indexOf(dragStartCell.current.col), headers.indexOf(col));
 
             const nextSelection = new Set<string>();
-            if (lastMousePos.metaKey && baseSelection.current && baseSelection.current.size > 0) {
+            if (metaKey && baseSelection.current && baseSelection.current.size > 0) {
               baseSelection.current.forEach(k => nextSelection.add(k));
             }
 
@@ -487,6 +490,78 @@ const TableContainer: React.FC<TableContainerProps> = ({
       document.removeEventListener('click', handleDocumentClick);
     };
   }, [clearSelection]);
+
+  const handleKeyDown = useCallback(
+    async (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'c') {
+        if (selectedCells.size === 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        // 1. Determine bounding box of selection
+        let minRow = Infinity;
+        let maxRow = -Infinity;
+        const selectedColIndices = new Set<number>();
+
+        selectedCells.forEach((key) => {
+          const colonIdx = key.indexOf(':');
+          const r = parseInt(key.slice(0, colonIdx), 10);
+          const c = key.slice(colonIdx + 1);
+          const cIdx = headers.indexOf(c);
+
+          if (r < minRow) minRow = r;
+          if (r > maxRow) maxRow = r;
+          if (cIdx !== -1) selectedColIndices.add(cIdx);
+        });
+
+        if (minRow === Infinity || selectedColIndices.size === 0) return;
+
+        const minCol = Math.min(...Array.from(selectedColIndices));
+        const maxCol = Math.max(...Array.from(selectedColIndices));
+
+        // 2. Build TSV text
+        const lines: string[] = [];
+        for (let r = minRow; r <= maxRow; r++) {
+          const rowData = rows[r];
+          if (!rowData) continue;
+
+          const rowVals: string[] = [];
+          let hasSelectionInRow = false;
+          
+          for (let c = minCol; c <= maxCol; c++) {
+            const colName = headers[c];
+            const cellKey = `${r}:${colName}`;
+            if (selectedCells.has(cellKey)) {
+              hasSelectionInRow = true;
+              let val = rowData[colName];
+              if (val === null || val === undefined) val = '';
+              
+              let strVal = String(val);
+              // Basic TSV escaping: quote if contains tab, newline or quotes
+              if (/[\\t\\n\\r"]/.test(strVal)) {
+                strVal = '"' + strVal.replace(/"/g, '""') + '"';
+              }
+              rowVals.push(strVal);
+            } else {
+              rowVals.push('');
+            }
+          }
+          if (hasSelectionInRow) {
+             lines.push(rowVals.join('\t'));
+          }
+        }
+
+        const tsv = lines.join('\n');
+        
+        try {
+          await navigator.clipboard.writeText(tsv);
+        } catch (err) {
+          console.error('Failed to copy to clipboard', err);
+        }
+      }
+    },
+    [selectedCells, headers, rows]
+  );
 
   // --- 8. Pinning Toggle Action ---
   const handlePinClick = useCallback((col: string) => {
@@ -589,6 +664,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
       ref={containerRef}
       id={`sqlnb-advanced-table-${idx}`}
       tabIndex={0}
+      onKeyDown={handleKeyDown}
       style={{
         fontFamily: 'var(--font-sans)',
         color: 'var(--text-main)',
