@@ -10,6 +10,7 @@ export interface QueryResult {
   command: string;
   hasMore: boolean;
   totalEstimatedRows?: number;
+  pid?: number;
 }
 
 export interface IDatabaseDriver {

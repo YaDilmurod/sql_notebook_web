@@ -1,9 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import { apiClient } from '../api/client';
-import type { ExecuteResult, SchemaLoadResult } from '../api/client';
+import type { SchemaLoadResult } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import { getSafeQualifiedName } from '../components/ui-utils';
 
 interface UseSchemaManagerProps {
   isConnected: boolean;
@@ -19,7 +18,7 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
   const [showDetails, setShowDetails] = useState(false);
 
   // Table Preview State
-  const [previewTable, setPreviewTable] = useState<{ name: string; data: ExecuteResult | null } | null>(null);
+  const [previewTable, setPreviewTable] = useState<string | null>(null);
 
   // Global DDL Modal State
   const [ddlInfo, setDdlInfo] = useState<{ tableName: string; tableType: string; schemaName: string } | null>(null);
@@ -74,18 +73,7 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
   }, [fetchSchema, toast, confirm]);
 
   const handlePreviewTable = useCallback(async (tableName: string) => {
-    setPreviewTable({ name: tableName, data: null });
-    try {
-      const safeTable = getSafeQualifiedName(tableName);
-      const res = await apiClient.execute(`SELECT * FROM ${safeTable} LIMIT 100;`, 'preview');
-      setPreviewTable({ name: tableName, data: res });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setPreviewTable({ 
-        name: tableName, 
-        data: { error: msg, rows: [], fields: [], rowCount: 0, command: '', elapsedMs: 0, hasMore: false, maxRows: 0 } 
-      });
-    }
+    setPreviewTable(tableName);
   }, []);
 
   const handleGlobalViewDdl = useCallback(async (tableName: string, tableType: string, schemaName: string) => {

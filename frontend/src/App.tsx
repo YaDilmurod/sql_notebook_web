@@ -14,15 +14,15 @@ import Wiki from './components/Wiki';
 import Input from './components/ui/Input';
 import HistoryModal from './components/ui/HistoryModal';
 import type { HistoryEntry } from './components/ui/HistoryModal';
-import DataTable from './components/outputs/DataTable';
 import { clearActiveFilter } from './components/outputs/table/table-state';
-import { formatElapsed, getSafeQualifiedName } from './components/ui-utils';
+import { formatElapsed } from './components/ui-utils';
 import { useToast } from './context/ToastContext';
 import DdlModal from './components/outputs/DdlModal';
 import SchemaView from './components/outputs/SchemaView';
 import ConnectionPanel from './components/ConnectionPanel';
 import ErdModal from './components/outputs/ErdModal';
 import FkPreviewModal from './components/outputs/FkPreviewModal';
+import TablePreviewModal from './components/outputs/TablePreviewModal';
 import ProjectDiffModal from './components/ui/ProjectDiffModal';
 
 const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || navigator.platform || '');
@@ -411,23 +411,7 @@ function App() {
     return () => document.removeEventListener('mousedown', handleMouseDown);
   }, []);
 
-  const handleProfilePreviewColumn = useCallback(async (columnName: string, filterExpr?: string) => {
-    if (!previewTable) throw new Error('No preview table active');
-    const safeTable = getSafeQualifiedName(previewTable.name);
-    const res = await apiClient.execute(
-      `SELECT * FROM ${safeTable} LIMIT 100;`, 
-      'preview', 
-      undefined, 
-      undefined, 
-      filterExpr, 
-      true,
-      undefined,
-      columnName
-    );
-    if (res.error) throw new Error(res.error);
-    if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');
-    return res.rows[0];
-  }, [previewTable]);
+
 
   return (
     <div id="app">
@@ -689,40 +673,11 @@ function App() {
       />
 
       {previewTable && (
-        <Modal 
-          id="table-preview" 
-          title={`Preview: ${previewTable.name}`} 
-          isOpen={!!previewTable} 
+        <TablePreviewModal
+          tableName={previewTable}
           onClose={() => setPreviewTable(null)}
-          size="lg"
-        >
-          <div style={{ height: '600px', display: 'flex', flexDirection: 'column', width: '100%' }}>
-            {previewTable.data ? (
-              <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                {previewTable.data.error ? (
-                  <div style={{ color: 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
-                    {previewTable.data.error}
-                  </div>
-                ) : (
-                  <DataTable
-                    idx={99999}
-                    data={previewTable.data}
-                    onSort={() => {}}
-                    onFilter={() => {}}
-                    onProfile={handleProfilePreviewColumn}
-                    onFkClick={(schema, table, column, value) => setFkPreview({ schema, table, column, value })}
-                    tableName={previewTable.name}
-                  />
-                )}
-              </div>
-            ) : (
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                <Loader2 size={24} className="spin" style={{ marginRight: '8px' }} />
-                <span>Loading preview...</span>
-              </div>
-            )}
-          </div>
-        </Modal>
+          onFkClick={(schema, table, column, value) => setFkPreview({ schema, table, column, value })}
+        />
       )}
 
       <ProjectSelectorModal

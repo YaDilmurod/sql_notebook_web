@@ -82,12 +82,21 @@ app.delete('/projects/:id', (c) => {
 });
 
 
-// Global state for a single user
-let globalDriver: IDatabaseDriver | null = null;
+// Connection Pool Map keyed by connection string
+const driverPool = new Map<string, IDatabaseDriver>();
 let globalDuckDbDriver = new DuckDbDriver();
-let currentDbName: string = '';
-let isExecuting: boolean = false;
-const resultStore = new Map<string, { query: string; rows: any[]; columns: string[] }>();
+
+async function getDriver(c: any): Promise<IDatabaseDriver> {
+  const connStr = c.req.header('x-connection-string');
+  if (!connStr) throw new Error('Missing x-connection-string header');
+  let driver = driverPool.get(connStr);
+  if (!driver) {
+    driver = new PostgresDriver();
+    await driver.connect(connStr);
+    driverPool.set(connStr, driver);
+  }
+  return driver;
+}
 
 app.get('/', (c) => c.text('SQL Notebook Backend is running!'));
 
@@ -145,21 +154,22 @@ app.delete('/saved-connections/:id', (c) => {
 app.post('/connect', async (c) => {
   const { connectionString } = await c.req.json();
   try {
-    if (globalDriver) {
-      await globalDriver.disconnect();
+    let driver = driverPool.get(connectionString);
+    if (!driver) {
+      driver = new PostgresDriver();
+      await driver.connect(connectionString);
+      driverPool.set(connectionString, driver);
     }
-    globalDriver = new PostgresDriver();
-    await globalDriver.connect(connectionString);
     
+    let dbName = 'postgres';
     try {
-      currentDbName = new URL(connectionString).pathname.slice(1) || 'postgres';
+      dbName = new URL(connectionString).pathname.slice(1) || 'postgres';
     } catch {
-      currentDbName = 'postgres';
+      dbName = 'postgres';
     }
     
-    return c.json({ success: true, dbName: currentDbName, driverType: 'postgres' });
+    return c.json({ success: true, dbName, driverType: 'postgres' });
   } catch (err: any) {
-    globalDriver = null;
     return c.json({ success: false, error: formatDbError(err) });
   }
 });
@@ -225,17 +235,15 @@ app.post('/setup-local-db', async (c) => {
   // Connect to the new sql_notebook_test database to create tables and mock data
   const targetConnStr = connectedString.replace(/\/postgres$/, '/sql_notebook_test');
 
-  if (globalDriver) {
-    await globalDriver.disconnect();
-  }
-  globalDriver = new PostgresDriver();
+  let driver = new PostgresDriver();
 
   try {
-    await globalDriver.connect(targetConnStr);
-    currentDbName = 'sql_notebook_test';
+    await driver.connect(targetConnStr);
+    driverPool.set(targetConnStr, driver);
+    
 
     // Create employees table
-    await globalDriver.executeStatement(`
+    await driver.executeStatement(`
       CREATE TABLE IF NOT EXISTS employees (
         id SERIAL PRIMARY KEY,
         first_name VARCHAR(50) NOT NULL,
@@ -248,11 +256,11 @@ app.post('/setup-local-db', async (c) => {
     `);
 
     // Check if empty
-    const empCount = await globalDriver.executeRaw('SELECT COUNT(*) AS cnt FROM employees');
+    const empCount = await driver.executeRaw('SELECT COUNT(*) AS cnt FROM employees');
     const hasEmployees = empCount.rows && empCount.rows[0] && Number(empCount.rows[0].cnt) > 0;
 
     if (!hasEmployees) {
-      await globalDriver.executeStatement(`
+      await driver.executeStatement(`
         INSERT INTO employees (first_name, last_name, email, department, salary, hire_date) VALUES
         ('Alice', 'Smith', 'alice.smith@example.com', 'Engineering', 95000.00, '2023-01-15'),
         ('Bob', 'Jones', 'bob.jones@example.com', 'Marketing', 75000.00, '2023-03-20'),
@@ -263,7 +271,7 @@ app.post('/setup-local-db', async (c) => {
     }
 
     // Create sales table
-    await globalDriver.executeStatement(`
+    await driver.executeStatement(`
       CREATE TABLE IF NOT EXISTS sales (
         id SERIAL PRIMARY KEY,
         employee_id INT REFERENCES employees(id) ON DELETE CASCADE,
@@ -273,11 +281,11 @@ app.post('/setup-local-db', async (c) => {
     `);
 
     // Check if empty
-    const salesCount = await globalDriver.executeRaw('SELECT COUNT(*) AS cnt FROM sales');
+    const salesCount = await driver.executeRaw('SELECT COUNT(*) AS cnt FROM sales');
     const hasSales = salesCount.rows && salesCount.rows[0] && Number(salesCount.rows[0].cnt) > 0;
 
     if (!hasSales) {
-      await globalDriver.executeStatement(`
+      await driver.executeStatement(`
         INSERT INTO sales (employee_id, amount, sale_date) VALUES
         (1, 1500.00, '2026-05-10'),
         (2, 1200.50, '2026-05-10'),
@@ -299,11 +307,10 @@ app.post('/setup-local-db', async (c) => {
       connection: saved
     });
   } catch (err: any) {
-    if (globalDriver) {
-      await globalDriver.disconnect();
-      globalDriver = null;
+    if (driver) {
+      try { await driver.disconnect(); } catch {}
+      driverPool.delete(targetConnStr);
     }
-    currentDbName = '';
     return c.json({
       success: false,
       error: `Connected to PostgreSQL and created 'sql_notebook_test' but failed to setup tables/connection.\nDetail: ${err.message}`
@@ -312,20 +319,20 @@ app.post('/setup-local-db', async (c) => {
 });
 
 app.post('/disconnect', async (c) => {
-  if (globalDriver) {
-    try { await globalDriver.disconnect(); } catch {}
-    globalDriver = null;
-    currentDbName = '';
+  const connStr = c.req.header('x-connection-string');
+  if (connStr) {
+    const driver = driverPool.get(connStr);
+    if (driver) {
+      try { await driver.disconnect(); } catch {}
+      driverPool.delete(connStr);
+    }
   }
-  resultStore.clear();
   return c.json({ success: true });
 });
 
 app.get('/db-privileges', async (c) => {
-  if (!globalDriver || !globalDriver.isConnected()) {
-    return c.json({ success: false, error: 'Not connected to a database. Use the connection block to connect first.' }, 400);
-  }
   try {
+    const driver = await getDriver(c);
     const schemaQuery = `
       SELECT 
         nspname AS schema_name,
@@ -362,9 +369,9 @@ app.get('/db-privileges', async (c) => {
     const userQuery = `SELECT current_user AS username, current_database() AS dbname`;
 
     const [schemasRes, relationsRes, userRes] = await Promise.all([
-      globalDriver.executeRaw(schemaQuery),
-      globalDriver.executeRaw(relationQuery),
-      globalDriver.executeRaw(userQuery)
+      driver.executeRaw(schemaQuery),
+      driver.executeRaw(relationQuery),
+      driver.executeRaw(userQuery)
     ]);
 
     return c.json({
@@ -382,12 +389,9 @@ app.get('/db-privileges', async (c) => {
 
 app.post('/execute', async (c) => {
   const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr, profile, profileColumn } = await c.req.json();
-  if (!globalDriver || !globalDriver.isConnected()) {
-    return c.json({ error: 'Not connected to a database. Use the connection block to connect first.' });
-  }
-  
   const start = performance.now();
   try {
+    const driver = await getDriver(c);
     const cleanQuery = cleanTrailingSemicolons(query);
     const withoutComments = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
     const isSelect = /^(SELECT|WITH|VALUES|TABLE|\()/i.test(withoutComments);
@@ -412,7 +416,7 @@ app.post('/execute', async (c) => {
     }
 
     if (profile && isSelect) {
-      const typeCheckResult = await globalDriver.executeSelect(`SELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_type_check`, 0);
+      const typeCheckResult = await driver.executeSelect(`SELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_type_check`, 0);
       const columnTypes: Record<string, 'numeric' | 'date' | 'string'> = {};
       typeCheckResult.fields.forEach((f: any) => {
         let typeStr = 'string';
@@ -430,19 +434,13 @@ app.post('/execute', async (c) => {
       finalQuery = buildSummaryQuery(finalQuery, columnTypes, profileColumn);
     }
     
-    isExecuting = true;
+    
     const result = isSelect 
-      ? await globalDriver.executeSelect(finalQuery, maxRows)
-      : await globalDriver.executeStatement(finalQuery);
-    isExecuting = false;
+      ? await driver.executeSelect(finalQuery, maxRows)
+      : await driver.executeStatement(finalQuery);
+    
       
-    if (result.rows && result.fields) {
-      resultStore.set(cellName, { 
-        query: cleanQuery, 
-        rows: result.rows, 
-        columns: result.fields.map((f: any) => f.name) 
-      });
-    }
+
 
     let totalRowCount = undefined;
     if (result.hasMore && isSelect) {
@@ -451,7 +449,7 @@ app.post('/execute', async (c) => {
         if (filterExpr) {
           countQuery = `SELECT COUNT(*) AS cnt FROM (\nSELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_wrapped\nWHERE ${filterExpr}\n) AS _sqlnb_count`;
         }
-        const countResult = await globalDriver.executeRaw(countQuery);
+        const countResult = await driver.executeRaw(countQuery);
         if (countResult.rows?.[0]) totalRowCount = Number(countResult.rows[0].cnt);
       } catch {}
     }
@@ -465,9 +463,10 @@ app.post('/execute', async (c) => {
       hasMore: result.hasMore || false,
       maxRows,
       totalRowCount,
+      pid: (result as any).pid,
     });
   } catch (err: any) {
-    isExecuting = false;
+    
     return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start, query });
   }
 });
@@ -583,19 +582,13 @@ app.post('/execute-duckdb', async (c) => {
       finalQuery = wrapper;
     }
 
-    isExecuting = true;
+    
     const result = isSelect 
       ? await globalDuckDbDriver.executeSelect(finalQuery, maxRows)
       : await globalDuckDbDriver.executeStatement(finalQuery);
-    isExecuting = false;
+    
       
-    if (result.rows && result.fields) {
-      resultStore.set(cellName, { 
-        query: cleanQuery, 
-        rows: result.rows, 
-        columns: result.fields.map((f: any) => f.name) 
-      });
-    }
+
 
     return c.json({
       rows: result.rows || [],
@@ -607,15 +600,16 @@ app.post('/execute-duckdb', async (c) => {
       maxRows,
     });
   } catch (err: any) {
-    isExecuting = false;
+    
     return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start, query });
   }
 });
 
 app.post('/cancel', async (c) => {
-  if (!globalDriver || !isExecuting) return c.json({ success: false });
   try {
-    await globalDriver.cancelQuery();
+    const { pid } = await c.req.json();
+    const driver = await getDriver(c);
+    await driver.cancelQuery(pid);
     return c.json({ success: true });
   } catch (err: any) {
     return c.json({ success: false, error: err.message });
@@ -623,16 +617,16 @@ app.post('/cancel', async (c) => {
 });
 
 app.post('/schema-load', async (c) => {
-  if (!globalDriver || !globalDriver.isConnected()) return c.json({ error: 'Not connected' });
   const start = performance.now();
   try {
+    const driver = await getDriver(c);
     const query = buildSchemaQuery();
-    const result = await globalDriver.executeRaw(query);
+    const result = await driver.executeRaw(query);
     const tables = parseSchemaRows(result.rows || []);
     
     const constraintQueries = buildConstraintQuery();
-    const fkResult = await globalDriver.executeRaw(constraintQueries.fkQuery);
-    const pkResult = await globalDriver.executeRaw(constraintQueries.pkQuery);
+    const fkResult = await driver.executeRaw(constraintQueries.fkQuery);
+    const pkResult = await driver.executeRaw(constraintQueries.pkQuery);
     const constraints = parseConstraintRows(fkResult.rows || [], pkResult.rows || []);
 
     return c.json({ tables, foreignKeys: constraints.foreignKeys, primaryKeys: constraints.primaryKeys, elapsedMs: performance.now() - start });
@@ -661,10 +655,8 @@ const parseFullTableName = (fullName: string, defaultSchema = 'public'): { schem
 };
 
 app.post('/view-ddl', async (c) => {
-  if (!globalDriver || !globalDriver.isConnected()) {
-    return c.json({ error: 'Not connected to a database. Use the connection block to connect first.' });
-  }
   try {
+    const driver = await getDriver(c);
     const { tableName, tableType, schemaName } = await c.req.json();
     if (!tableName) {
       return c.json({ error: 'Missing tableName' }, 400);
@@ -692,7 +684,7 @@ app.post('/view-ddl', async (c) => {
           ${resolvedSchema ? `AND n.nspname = '${resolvedSchema.replace(/'/g, "''")}'` : ''}
         LIMIT 1;
       `;
-      const detectResult = await globalDriver.executeRaw(detectQuery);
+      const detectResult = await driver.executeRaw(detectQuery);
       if (detectResult.rows && detectResult.rows.length > 0) {
         resolvedType = detectResult.rows[0].table_type;
         resolvedSchema = detectResult.rows[0].schema_name;
@@ -704,7 +696,7 @@ app.post('/view-ddl', async (c) => {
     let ddl = '';
     if (resolvedType === 'materialized_view') {
       const ddlQuery = `SELECT definition FROM pg_matviews WHERE schemaname = '${resolvedSchema.replace(/'/g, "''")}' AND matviewname = '${resolvedTable.replace(/'/g, "''")}'`;
-      const ddlResult = await globalDriver.executeRaw(ddlQuery);
+      const ddlResult = await driver.executeRaw(ddlQuery);
       if (ddlResult.rows && ddlResult.rows.length > 0) {
         const row = ddlResult.rows[0];
         ddl = row.definition || row.sql || row.pg_get_viewdef || '';
@@ -716,7 +708,7 @@ app.post('/view-ddl', async (c) => {
       }
     } else if (resolvedType === 'view') {
       const ddlQuery = `SELECT pg_get_viewdef('${resolvedSchema.replace(/'/g, "''")}."${resolvedTable.replace(/"/g, '""')}"'::regclass, true) AS definition`;
-      const ddlResult = await globalDriver.executeRaw(ddlQuery);
+      const ddlResult = await driver.executeRaw(ddlQuery);
       if (ddlResult.rows && ddlResult.rows.length > 0) {
         const row = ddlResult.rows[0];
         ddl = row.definition || row.sql || row.pg_get_viewdef || '';
@@ -743,7 +735,7 @@ app.post('/view-ddl', async (c) => {
         WHERE table_schema = '${resolvedSchema.replace(/'/g, "''")}' AND table_name = '${resolvedTable.replace(/'/g, "''")}'
         ORDER BY ordinal_position;
       `;
-      const colResult = await globalDriver.executeRaw(colQuery);
+      const colResult = await driver.executeRaw(colQuery);
       if (!colResult.rows || colResult.rows.length === 0) {
         throw new Error(`Table '${resolvedSchema}.${resolvedTable}' not found or has no columns.`);
       }
@@ -757,7 +749,7 @@ app.post('/view-ddl', async (c) => {
         JOIN pg_attribute a ON a.attrelid = cl.oid AND a.attnum = cols.attnum
         WHERE n.nspname = '${resolvedSchema.replace(/'/g, "''")}' AND cl.relname = '${resolvedTable.replace(/'/g, "''")}' AND c.contype = 'p';
       `;
-      const pkResult = await globalDriver.executeRaw(pkQuery);
+      const pkResult = await driver.executeRaw(pkQuery);
       const pkCols = (pkResult.rows || []).map(r => r.column_name);
 
       const colDefs = colResult.rows.map(col => {
@@ -784,10 +776,8 @@ app.post('/view-ddl', async (c) => {
 });
 
 app.post('/drop-object', async (c) => {
-  if (!globalDriver || !globalDriver.isConnected()) {
-    return c.json({ error: 'Not connected to a database. Use the connection block to connect first.' });
-  }
   try {
+    const driver = await getDriver(c);
     const { tableName, tableType, schemaName } = await c.req.json();
     if (!tableName || !tableType) {
       return c.json({ error: 'Missing tableName or tableType' }, 400);
@@ -809,7 +799,7 @@ app.post('/drop-object', async (c) => {
       return c.json({ error: `Cannot drop object of type ${tableType}` }, 400);
     }
 
-    await globalDriver.executeStatement(dropQuery);
+    await driver.executeStatement(dropQuery);
     return c.json({ success: true });
   } catch (err: any) {
     return c.json({ error: formatDbError(err) });
@@ -819,16 +809,15 @@ app.post('/drop-object', async (c) => {
 
 
 app.post('/chart-aggregate', async (c) => {
-  const { datasetKey, xCol, yCol, aggFn, colorCol, extraYCols } = await c.req.json();
-  const stored = resultStore.get(datasetKey);
-  if (!stored) return c.json({ error: `No data for table '${datasetKey}'. Run SQL cell first.` });
-  if (!globalDriver || !globalDriver.isConnected()) return c.json({ error: 'Not connected' });
+  const { query, xCol, yCol, aggFn, colorCol, extraYCols } = await c.req.json();
+  if (!query) return c.json({ error: 'Missing query for aggregation' });
   
-  const cleanQuery = cleanTrailingSemicolons(stored.query);
-  const q = buildAggregationQuery(cleanQuery, xCol, yCol, aggFn, colorCol, extraYCols);
   const start = performance.now();
   try {
-    const res = await globalDriver.executeRaw(q);
+    const driver = await getDriver(c);
+    const cleanQuery = cleanTrailingSemicolons(query);
+    const q = buildAggregationQuery(cleanQuery, xCol, yCol, aggFn, colorCol, extraYCols);
+    const res = await driver.executeRaw(q);
     return c.json({ 
       rows: res.rows || [], 
       fields: res.fields || [],
@@ -855,9 +844,11 @@ app.post('/export', async (c) => {
   const cellName = body.cellName as string || 'export';
   const batchSize = Number(body.batchSize) || 2000;
 
-  const driver = globalDriver;
-  if (!driver || !driver.isConnected()) {
-    return c.text('Not connected to a database. Use the connection block to connect first.', 400);
+  let driver: IDatabaseDriver;
+  try {
+    driver = await getDriver(c);
+  } catch (err: any) {
+    return c.text(err.message || 'Not connected', 400);
   }
 
   const cleanQuery = cleanTrailingSemicolons(query);

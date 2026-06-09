@@ -153,6 +153,7 @@ export class PostgresDriver implements IDatabaseDriver {
         rowCount: rows.length,
         command: 'SELECT',
         hasMore,
+        pid: pid || undefined,
       };
     } catch (err: any) {
       queryError = err;
@@ -193,6 +194,7 @@ export class PostgresDriver implements IDatabaseDriver {
         rowCount: (rawResult as any).rowCount ?? 0,
         command: (rawResult as any).command || '',
         hasMore: false,
+        pid: pid || undefined,
       };
     } catch (err: any) {
       queryError = err;

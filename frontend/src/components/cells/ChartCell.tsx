@@ -88,7 +88,7 @@ const ChartCell: React.FC<ChartCellProps> = ({ cell, updateCell, cells, idx }) =
       setError(null);
       try {
         const payload = {
-          datasetKey: ds,
+          query: sourceCell.content || '',
           xCol: state.x!,
           yCol: state.y!,
           aggFn: state.agg || 'none',

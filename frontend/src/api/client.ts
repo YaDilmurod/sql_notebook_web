@@ -40,6 +40,7 @@ export interface ExecuteResult {
   hasMore: boolean;
   maxRows: number;
   totalRowCount?: number;
+  pid?: number;
   error?: string;
   query?: string;
   currentSort?: { column: string; direction: 'ASC' | 'DESC' | null } | null;
@@ -114,6 +115,15 @@ let cachedPrimaryKeys: PrimaryKeyInfo[] = [];
 let activeConnectionString: string | null = null;
 let lastProjectSaveTimestamp: number | null = null;
 
+function getHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extraHeaders };
+  if (activeConnectionString) {
+    headers['x-connection-string'] = activeConnectionString;
+  }
+  return headers;
+}
+
+
 async function withAutoReconnect<T>(fn: () => Promise<T>): Promise<T> {
   const result = await fn();
   const resObj = result as { success?: boolean; error?: string };
@@ -151,7 +161,7 @@ export const apiClient = {
   async saveConnection(name: string, driver: string, connectionString: string, credentials?: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/saved-connections`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ name, driver, connectionString, credentials })
     });
     return res.json();
@@ -160,7 +170,7 @@ export const apiClient = {
   async updateConnection(id: number, name: string, driver: string, connectionString: string, credentials?: string): Promise<{ success: boolean; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/saved-connections/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ name, driver, connectionString, credentials })
     });
     return res.json();
@@ -176,7 +186,7 @@ export const apiClient = {
   async connect(connectionString: string): Promise<ConnectResult> {
     const res = await fetch(`${API_BASE}/connect`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ connectionString })
     });
     const data = await res.json();
@@ -188,7 +198,8 @@ export const apiClient = {
 
   async disconnect(): Promise<{ success: boolean }> {
     const res = await fetch(`${API_BASE}/disconnect`, {
-      method: 'POST'
+      method: 'POST',
+      headers: getHeaders()
     });
     activeConnectionString = null;
     this.clearSchemaCache();
@@ -197,7 +208,7 @@ export const apiClient = {
 
   async getDbPrivileges(): Promise<DbPrivilegesResult> {
     return withAutoReconnect(async () => {
-      const res = await fetch(`${API_BASE}/db-privileges`);
+      const res = await fetch(`${API_BASE}/db-privileges`, { headers: getHeaders() });
       return res.json();
     });
   },
@@ -215,7 +226,7 @@ export const apiClient = {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/execute`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
       });
       const data = await res.json();
@@ -246,7 +257,7 @@ export const apiClient = {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/execute-duckdb`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
       });
       const data = await res.json();
@@ -268,7 +279,7 @@ export const apiClient = {
     try {
       const res = await fetch(`${API_BASE}/cancel`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
       });
       return await res.json();
     } catch (err: unknown) {
@@ -297,7 +308,8 @@ export const apiClient = {
   async loadSchema(): Promise<SchemaLoadResult> {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/schema-load`, {
-        method: 'POST'
+        method: 'POST',
+        headers: getHeaders()
       });
       const data = await res.json();
       if (data && data.tables) {
@@ -313,7 +325,7 @@ export const apiClient = {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/view-ddl`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ tableName, tableType, schemaName })
       });
       return res.json();
@@ -324,7 +336,7 @@ export const apiClient = {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/drop-object`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ tableName, tableType, schemaName })
       });
       return res.json();
@@ -332,7 +344,7 @@ export const apiClient = {
   },
 
   async chartAggregate(payload: {
-    datasetKey: string;
+    query: string;
     xCol: string;
     yCol: string;
     aggFn: string;
@@ -342,7 +354,7 @@ export const apiClient = {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/chart-aggregate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload)
       });
       return res.json();
@@ -351,7 +363,8 @@ export const apiClient = {
 
   async setupLocalDB(): Promise<{ success: boolean; dbName?: string; driverType?: string; connection?: SavedConnection; error?: string }> {
     const res = await fetch(`${API_BASE}/setup-local-db`, {
-      method: 'POST'
+      method: 'POST',
+      headers: getHeaders()
     });
     const data = await res.json();
     if (data && data.success && data.connection) {
@@ -374,7 +387,7 @@ export const apiClient = {
   async saveProject(id: string, name: string, cells: CellData[], history?: HistoryEntry[]): Promise<{ success: boolean; project?: Project; error?: string }> {
     const res = await fetch(`${API_BASE}/projects/${id}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ name, cells, history })
     });
     const data = await res.json();
