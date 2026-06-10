@@ -71,6 +71,46 @@ export interface SchemaLoadResult {
   error?: string;
 }
 
+export interface UploadColumnInfo {
+  name: string;
+  originalName: string;
+  inferredType: string;
+  sampleValues: (string | null)[];
+  nullCount: number;
+  totalCount: number;
+}
+
+export interface UploadPreviewResult {
+  success: boolean;
+  columns?: UploadColumnInfo[];
+  previewRows?: Record<string, any>[];
+  totalRowCount?: number;
+  sheetNames?: string[];
+  activeSheet?: string;
+  detectedDelimiter?: string;
+  hasHeaderRow?: boolean;
+  error?: string;
+}
+
+export interface ImportOptions {
+  tableName: string;
+  schema: string;
+  ifExists: 'fail' | 'replace' | 'append';
+  columns: { name: string; targetType: string; skip: boolean }[];
+  headerRow: boolean;
+  sheetName?: string;
+  delimiter?: string;
+}
+
+export interface UploadImportResult {
+  success: boolean;
+  tableName?: string;
+  schema?: string;
+  rowCount?: number;
+  columnCount?: number;
+  error?: string;
+}
+
 export interface SavedConnection {
   id: number;
   name: string;
@@ -419,5 +459,36 @@ export const apiClient = {
     } catch {
       return [];
     }
+  },
+
+  async uploadPreview(file: File, sheetName?: string, headerRow?: boolean, delimiter?: string): Promise<UploadPreviewResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (sheetName) formData.append('sheetName', sheetName);
+    if (headerRow !== undefined) formData.append('headerRow', String(headerRow));
+    if (delimiter) formData.append('delimiter', delimiter);
+    const res = await fetch(`${API_BASE}/upload/preview`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: formData
+    });
+    return res.json();
+  },
+
+  async uploadImport(file: File, options: ImportOptions): Promise<UploadImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('options', JSON.stringify(options));
+    const res = await fetch(`${API_BASE}/upload/import`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: formData
+    });
+    return res.json();
+  },
+
+  async getSchemas(): Promise<{ success: boolean; schemas?: string[]; error?: string }> {
+    const res = await fetch(`${API_BASE}/upload/schemas`, { headers: getHeaders() });
+    return res.json();
   }
 };

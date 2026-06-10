@@ -52,3 +52,4 @@ reports/
 
 # Agent skills
 SKILLS
+venv/

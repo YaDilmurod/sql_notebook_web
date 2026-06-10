@@ -1,0 +1,873 @@
+/* ═══════════════════════════════════════════════════════
+   File Upload Modal — Premium Dark Theme Styles
+   ═══════════════════════════════════════════════════════ */
+
+/* ── Step Indicator ── */
+.upload-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 14px 24px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.upload-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-subtle);
+  transition: color 0.3s ease;
+  white-space: nowrap;
+}
+
+.upload-step.active {
+  color: var(--text-main);
+}
+
+.upload-step.completed {
+  color: var(--success);
+}
+
+.upload-step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  border: 2px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-subtle);
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.upload-step.active .upload-step-dot {
+  border-color: var(--text-main);
+  background: var(--text-main);
+  color: var(--bg-surface-inset);
+}
+
+.upload-step.completed .upload-step-dot {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--bg-surface-inset);
+}
+
+.upload-step-connector {
+  width: 40px;
+  height: 2px;
+  background: var(--border-color);
+  margin: 0 12px;
+  border-radius: 1px;
+  transition: background 0.3s ease;
+}
+
+.upload-step-connector.completed {
+  background: var(--success);
+}
+
+/* ── Drag and Drop Zone ── */
+.upload-dropzone {
+  border: 2px dashed var(--border-color);
+  border-radius: var(--border-radius-lg);
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  background: transparent;
+  margin: 24px;
+  min-height: 220px;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--text-muted);
+  background: color-mix(in srgb, var(--bg-surface-hover) 30%, transparent);
+}
+
+.upload-dropzone.dragover {
+  border-color: var(--border-focus);
+  background: color-mix(in srgb, var(--border-focus) 5%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--border-focus) 10%, transparent);
+}
+
+.upload-dropzone.has-file {
+  border-style: solid;
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 3%, transparent);
+  padding: 24px 32px;
+  min-height: auto;
+}
+
+.upload-dropzone-icon {
+  color: var(--text-subtle);
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.upload-dropzone:hover .upload-dropzone-icon,
+.upload-dropzone.dragover .upload-dropzone-icon {
+  color: var(--border-focus);
+  transform: translateY(-2px);
+}
+
+.upload-dropzone-text {
+  font-size: var(--text-base);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.upload-dropzone-text strong {
+  color: var(--text-main);
+}
+
+.upload-dropzone-hint {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+}
+
+.upload-browse-btn {
+  padding: 8px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.upload-browse-btn:hover {
+  border-color: var(--text-muted);
+  background: var(--bg-surface-hover);
+}
+
+/* ── File Info Badge ── */
+.upload-file-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.upload-file-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--border-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.upload-file-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-file-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.upload-file-format-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-radius: var(--border-radius-sm);
+  background: color-mix(in srgb, var(--border-focus) 15%, transparent);
+  color: var(--border-focus);
+  border: 1px solid color-mix(in srgb, var(--border-focus) 25%, transparent);
+}
+
+.upload-file-remove {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.upload-file-remove:hover {
+  background: var(--danger-light);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ── Loading State ── */
+.upload-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 32px;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+/* ── Step 2 Flex Layout ── */
+#sqlnb-modal-body-file-upload {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.upload-step2-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.upload-step2-top {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+
+.upload-step2-bottom {
+  flex-shrink: 0;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upload-step2-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ── Detail Buttons (open sub-modal) ── */
+.upload-detail-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 16px 24px;
+}
+
+.upload-detail-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface-inset);
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+}
+
+.upload-detail-btn:hover {
+  border-color: var(--text-muted);
+  background: var(--bg-surface-hover);
+}
+
+.upload-detail-btn svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.upload-detail-btn-badge {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-family: var(--font-mono);
+  color: var(--text-subtle);
+  background: var(--bg-surface);
+  padding: 2px 8px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+/* ── Detail Modal Content ── */
+.upload-detail-content {
+  margin: -20px;
+}
+
+.upload-detail-content .upload-columns-wrap,
+.upload-detail-content .upload-preview-wrap {
+  border: none;
+  border-radius: 0;
+}
+
+.upload-config-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.upload-config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upload-config-field label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+}
+
+/* ── If-Exists Radio Group ── */
+.upload-if-exists {
+  display: flex;
+  gap: 6px;
+}
+
+.upload-if-exists-option {
+  flex: 1;
+  position: relative;
+}
+
+.upload-if-exists-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.upload-if-exists-option label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.upload-if-exists-option label:hover {
+  border-color: var(--text-subtle);
+  background: var(--bg-surface-hover);
+}
+
+.upload-if-exists-option input[type="radio"]:checked + label {
+  border-color: var(--text-main);
+  background: var(--primary-light);
+  color: var(--text-main);
+}
+
+.upload-if-exists-label {
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  color: var(--text-main) !important;
+}
+
+.upload-if-exists-desc {
+  font-size: var(--text-xs) !important;
+  font-weight: 400 !important;
+  color: var(--text-subtle) !important;
+}
+
+.upload-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 15%, transparent);
+  border-radius: var(--border-radius-sm);
+  padding: 6px 10px;
+}
+
+/* ── Section Divider ── */
+.upload-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.upload-section-divider::before,
+.upload-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+
+/* ── Header Row Toggle ── */
+.upload-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+}
+
+.upload-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--success);
+  cursor: pointer;
+  margin: 0;
+}
+
+/* ── Column Mapping Table ── */
+.upload-columns-wrap {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  overflow: hidden;
+}
+
+.upload-columns-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--text-sm);
+}
+
+.upload-columns-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  z-index: 2;
+}
+
+.upload-columns-table th {
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  border-bottom: 2px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.upload-columns-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
+  vertical-align: middle;
+}
+
+.upload-columns-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bg-surface-hover) 30%, transparent);
+}
+
+.upload-columns-table tbody tr:hover {
+  background: var(--primary-light);
+}
+
+.upload-columns-table tbody tr.skipped {
+  opacity: 0.4;
+}
+
+.upload-col-original {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  font-style: italic;
+  display: block;
+  margin-top: 1px;
+}
+
+.upload-col-input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface-inset);
+  color: var(--text-main);
+  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.upload-col-input:focus {
+  border-color: var(--text-muted);
+}
+
+.upload-col-select {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface-inset);
+  color: var(--text-main);
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  outline: none;
+  cursor: pointer;
+  appearance: auto;
+  transition: border-color 0.2s ease;
+}
+
+.upload-col-select:focus {
+  border-color: var(--text-muted);
+}
+
+.upload-col-nulls {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.upload-col-skip-check {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* ── Data Preview Table ── */
+.upload-preview-wrap {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  overflow: auto;
+  max-height: 250px;
+}
+
+.upload-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+}
+
+.upload-preview-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  z-index: 2;
+}
+
+.upload-preview-table th {
+  padding: 7px 10px;
+  font-weight: 600;
+  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  border-bottom: 2px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.upload-preview-table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.upload-preview-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bg-surface-hover) 30%, transparent);
+}
+
+.upload-preview-table tbody tr:hover {
+  background: var(--primary-light);
+}
+
+.upload-preview-table td.null-val {
+  color: var(--text-subtle);
+  font-style: italic;
+}
+
+/* ── Summary Bar ── */
+.upload-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg-surface-inset);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.upload-summary-bar strong {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+}
+
+/* ── Footer Actions ── */
+.upload-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* ── Progress Bar ── */
+.upload-progress-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 48px 32px;
+}
+
+.upload-progress-bar-wrap {
+  width: 100%;
+  max-width: 400px;
+  height: 8px;
+  background: var(--bg-surface-inset);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.upload-progress-bar {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--border-focus), #60a5fa, var(--border-focus));
+  background-size: 200% 100%;
+  animation: uploadProgressShimmer 1.5s linear infinite;
+  transition: width 0.3s ease;
+}
+
+@keyframes uploadProgressShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.upload-progress-text {
+  font-size: var(--text-md);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* ── Success State ── */
+.upload-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 32px;
+  text-align: center;
+}
+
+.upload-success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--success) 15%, transparent);
+}
+
+.upload-success-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.upload-success-detail {
+  font-size: var(--text-md);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.upload-success-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* ── Error State ── */
+.upload-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 32px;
+  text-align: center;
+}
+
+.upload-error-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-error-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.upload-error-message {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  background: var(--bg-surface-inset);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  padding: 12px 16px;
+  max-width: 100%;
+  word-break: break-word;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+.upload-error-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* ── Shared Buttons ── */
+.upload-btn-primary {
+  padding: 8px 20px;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  background: var(--primary);
+  color: var(--bg-surface-inset);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.upload-btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.upload-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upload-btn-secondary {
+  padding: 8px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: 500;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.upload-btn-secondary:hover {
+  background: var(--bg-surface-inset);
+  color: var(--text-main);
+}
+
+.upload-btn-success {
+  padding: 8px 20px;
+  border: 1px solid var(--success);
+  border-radius: var(--border-radius-sm);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.upload-btn-success:hover {
+  background: color-mix(in srgb, var(--success) 20%, transparent);
+}
+
+/* ── Sheet Selector ── */
+.upload-sheet-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.upload-sheet-selector label {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Scrollable column mapping area ── */
+.upload-columns-scroll {
+  max-height: 220px;
+  overflow-y: auto;
+}

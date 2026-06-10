@@ -3,7 +3,7 @@ import type { CellData } from './types';
 import Notebook from './components/Notebook';
 import NavigatorPanel from './components/ui/NavigatorPanel';
 import ProjectSelectorModal from './components/ui/ProjectSelectorModal';
-import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft } from 'lucide-react';
+import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft, Upload } from 'lucide-react';
 import { apiClient } from './api/client';
 import { useNotebookHistory } from './hooks/useNotebookHistory';
 import { useProjectManager } from './hooks/useProjectManager';
@@ -24,6 +24,7 @@ import ErdModal from './components/outputs/ErdModal';
 import FkPreviewModal from './components/outputs/FkPreviewModal';
 import TablePreviewModal from './components/outputs/TablePreviewModal';
 import ProjectDiffModal from './components/ui/ProjectDiffModal';
+import FileUploadModal from './components/FileUploadModal';
 
 const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || navigator.platform || '');
 
@@ -49,6 +50,7 @@ function App() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [historyCellFilter, setHistoryCellFilter] = useState<string | null>(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   // Foreign Key Preview State
   const [fkPreview, setFkPreview] = useState<{ schema: string; table: string; column: string; value: string } | null>(null);
@@ -577,6 +579,15 @@ function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button 
                     className="btn-action" 
+                    onClick={() => setIsUploadModalOpen(true)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
+                    title="Import CSV / Excel / Parquet File"
+                  >
+                    <Upload size={12} />
+                    <span>Import</span>
+                  </button>
+                  <button 
+                    className="btn-action" 
                     onClick={() => setShowFullscreenErd(true)}
                     style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
                     title="Show ERD Diagram"
@@ -920,6 +931,32 @@ function App() {
           onClose={() => setFkPreview(null)}
         />
       )}
+
+      <FileUploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onSuccess={(importedTable, importedSchema) => {
+          setIsUploadModalOpen(false);
+          fetchSchema();
+          // Insert a new SQL cell with a SELECT query for the imported table
+          saveHistorySnapshot();
+          const existingNames = new Set(cellsRef.current.map(c => c.name).filter(Boolean));
+          let counter = Math.max(1, cellsRef.current.length + 1);
+          let candidate = `table_${counter}`;
+          while (existingNames.has(candidate)) {
+            counter++;
+            candidate = `table_${counter}`;
+          }
+          const newCell: CellData = {
+            id: crypto.randomUUID(),
+            type: 'sql',
+            content: `SELECT * FROM "${importedSchema}"."${importedTable}" LIMIT 100;`,
+            name: candidate
+          };
+          setCells(prev => [...prev, newCell]);
+          toast.success(`Cell created with query for "${importedSchema}"."${importedTable}"`);
+        }}
+      />
     </div>
   );
 }

@@ -240,18 +240,16 @@ const SchemaView: React.FC<SchemaViewProps> = ({
                         >
                           <DdlIcon />
                         </button>
-                        {t.tableType !== 'table' && (
-                          <button 
+                        <button 
                             className="sch-delete-btn" 
                             onClick={(e) => {
                               e.stopPropagation();
                               if (onDropObject) onDropObject(t.name, t.tableType, t.schema);
                             }}
-                            title={`Drop ${t.tableType === 'view' ? 'view' : 'materialized view'}`}
+                            title={`Drop ${t.tableType === 'view' ? 'view' : t.tableType === 'materialized_view' ? 'materialized view' : 'table'}`}
                           >
                             <TrashIcon />
                           </button>
-                        )}
                         <button 
                           className="sch-preview-btn" 
                           onClick={(e) => {

@@ -10,6 +10,7 @@ import { buildSchemaQuery, parseSchemaRows, buildConstraintQuery, parseConstrain
 import { connectionStore } from './services/connection-store';
 import { projectStore } from './services/project-store';
 import { cleanTrailingSemicolons } from './utils/sql-utils';
+import { parseFile, parseFileAllRows } from './utils/file-parser';
 import { stream } from 'hono/streaming';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -792,9 +793,11 @@ app.post('/drop-object', async (c) => {
     
     let dropQuery: string;
     if (tableType === 'materialized_view') {
-      dropQuery = `DROP MATERIALIZED VIEW IF EXISTS "${escapedSchema}"."${escapedTable}"`;
+      dropQuery = `DROP MATERIALIZED VIEW IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
     } else if (tableType === 'view') {
-      dropQuery = `DROP VIEW IF EXISTS "${escapedSchema}"."${escapedTable}"`;
+      dropQuery = `DROP VIEW IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
+    } else if (tableType === 'table') {
+      dropQuery = `DROP TABLE IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
     } else {
       return c.json({ error: `Cannot drop object of type ${tableType}` }, 400);
     }
@@ -1046,6 +1049,237 @@ app.post('/export', async (c) => {
       }
     }
   });
+});
+
+// --- File Upload & Import Endpoints ---
+
+app.post('/upload/preview', async (c) => {
+  try {
+    const body = await c.req.parseBody();
+    const file = body['file'];
+    if (!file || typeof file === 'string') {
+      return c.json({ success: false, error: 'No file uploaded' }, 400);
+    }
+
+    const buffer = Buffer.from(await (file as File).arrayBuffer());
+    const filename = (file as File).name || 'unknown.csv';
+    const sheetName = typeof body['sheetName'] === 'string' ? body['sheetName'] : undefined;
+    const headerRowRaw = typeof body['headerRow'] === 'string' ? body['headerRow'] : undefined;
+    const delimiter = typeof body['delimiter'] === 'string' ? body['delimiter'] : undefined;
+
+    const headerRow = headerRowRaw !== undefined ? headerRowRaw === 'true' : undefined;
+
+    const result = await parseFile(buffer, filename, { sheetName, headerRow, delimiter });
+
+    return c.json({
+      success: true,
+      columns: result.columns,
+      previewRows: result.rows,
+      totalRowCount: result.totalRowCount,
+      sheetNames: result.sheetNames,
+      activeSheet: result.activeSheet,
+      detectedDelimiter: result.detectedDelimiter,
+      hasHeaderRow: result.hasHeaderRow,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || String(err) }, 500);
+  }
+});
+
+app.post('/upload/import', async (c) => {
+  try {
+    const body = await c.req.parseBody();
+    const file = body['file'];
+    if (!file || typeof file === 'string') {
+      return c.json({ success: false, error: 'No file uploaded' }, 400);
+    }
+
+    const buffer = Buffer.from(await (file as File).arrayBuffer());
+    const filename = (file as File).name || 'unknown.csv';
+
+    // Parse options JSON
+    let opts: any = {};
+    if (typeof body['options'] === 'string') {
+      try {
+        opts = JSON.parse(body['options']);
+      } catch {
+        return c.json({ success: false, error: 'Invalid options JSON' }, 400);
+      }
+    }
+
+    const tableName: string = opts.tableName || 'imported_data';
+    const schema: string = opts.schema || 'public';
+    const ifExists: string = opts.ifExists || 'fail'; // 'fail' | 'replace' | 'append'
+    const columnOverrides: { name: string; targetType: string; skip?: boolean }[] = opts.columns || [];
+    const headerRow: boolean | undefined = opts.headerRow;
+    const sheetName: string | undefined = opts.sheetName;
+    const delimiter: string | undefined = opts.delimiter;
+
+    // Parse the full file for all rows (preview only returns 50)
+    const { columns: parsedColumns, allRows, totalRowCount } = await parseFileAllRows(buffer, filename, { sheetName, headerRow, delimiter });
+    if (totalRowCount === 0) {
+      return c.json({ success: false, error: 'File contains no data rows' }, 400);
+    }
+
+    // Get PG driver
+    const driver = await getDriver(c);
+
+    // Build column definitions, applying overrides
+    const columnDefs: { name: string; type: string; skip: boolean }[] = parsedColumns.map(col => {
+      const override = columnOverrides.find(o => o.name === col.name);
+      return {
+        name: col.name,
+        type: override?.targetType || col.inferredType,
+        skip: override?.skip || false,
+      };
+    });
+
+    const activeCols = columnDefs.filter(c => !c.skip);
+    if (activeCols.length === 0) {
+      return c.json({ success: false, error: 'All columns are marked as skip' }, 400);
+    }
+
+    // Escape identifiers
+    const escId = (name: string) => `"${name.replace(/"/g, '""')}"`;
+    const fullTableName = `${escId(schema)}.${escId(tableName)}`;
+
+    // Execute within a transaction
+    const escapedSchema = schema.replace(/'/g, "''");
+    const escapedTable = tableName.replace(/'/g, "''");
+
+    // Check if table exists
+    const existsResult = await driver.executeRaw(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = '${escapedSchema}' AND table_name = '${escapedTable}') AS table_exists`
+    );
+    const tableExists = existsResult.rows?.[0]?.table_exists === true || existsResult.rows?.[0]?.table_exists === 't';
+
+    if (tableExists) {
+      if (ifExists === 'fail') {
+        return c.json({ success: false, error: `Table ${fullTableName} already exists` }, 409);
+      }
+    }
+
+    // Build SQL statements
+    const sqlStatements: string[] = ['BEGIN'];
+
+    if (ifExists === 'replace' && tableExists) {
+      sqlStatements.push(`DROP TABLE IF EXISTS ${fullTableName}`);
+    }
+
+    if (ifExists !== 'append' || !tableExists) {
+      const colDefs = activeCols.map(col => `${escId(col.name)} ${col.type}`).join(',\n  ');
+      sqlStatements.push(`CREATE TABLE ${fullTableName} (\n  ${colDefs}\n)`);
+    }
+
+    // Execute DDL first
+    for (const stmt of sqlStatements) {
+      await driver.executeRaw(stmt);
+    }
+
+    // INSERT in batches of 500 using parameterized-style queries
+    const BATCH_SIZE = 500;
+    const activeColNames = activeCols.map(col => col.name);
+    const activeColTypes = activeCols.map(col => col.type.toUpperCase());
+    let insertedCount = 0;
+
+    for (let batchStart = 0; batchStart < allRows.length; batchStart += BATCH_SIZE) {
+      const batch = allRows.slice(batchStart, batchStart + BATCH_SIZE);
+      if (batch.length === 0) break;
+
+      const valueClauses: string[] = [];
+
+      for (const row of batch) {
+        const vals: string[] = [];
+        for (let ci = 0; ci < activeColNames.length; ci++) {
+          const rawVal = row[activeColNames[ci]];
+          const colType = activeColTypes[ci];
+
+          if (rawVal == null || rawVal === '') {
+            // For non-TEXT types, empty string should be NULL
+            if (rawVal === '' && colType !== 'TEXT') {
+              vals.push('NULL');
+            } else if (rawVal == null) {
+              vals.push('NULL');
+            } else {
+              // Empty string for TEXT column
+              vals.push("''");
+            }
+          } else {
+            const strVal = String(rawVal);
+            // Escape single quotes for SQL
+            const escaped = strVal.replace(/'/g, "''");
+
+            if (colType === 'INTEGER' || colType === 'BIGINT' || colType === 'SMALLINT') {
+              const num = Number(strVal);
+              if (isNaN(num)) {
+                vals.push('NULL');
+              } else {
+                vals.push(String(Math.round(num)));
+              }
+            } else if (colType === 'NUMERIC' || colType === 'REAL' || colType === 'DOUBLE PRECISION') {
+              const num = Number(strVal);
+              if (isNaN(num)) {
+                vals.push('NULL');
+              } else {
+                vals.push(String(num));
+              }
+            } else if (colType === 'BOOLEAN') {
+              const lower = strVal.toLowerCase().trim();
+              if (['true', 'yes', '1', 't', 'y'].includes(lower)) {
+                vals.push('TRUE');
+              } else if (['false', 'no', '0', 'f', 'n'].includes(lower)) {
+                vals.push('FALSE');
+              } else {
+                vals.push('NULL');
+              }
+            } else {
+              // TEXT, DATE, TIMESTAMP, etc. - use quoted string
+              vals.push(`'${escaped}'`);
+            }
+          }
+        }
+        valueClauses.push(`(${vals.join(', ')})`);
+      }
+
+      const insertSQL = `INSERT INTO ${fullTableName} (${activeColNames.map(escId).join(', ')})\nVALUES\n${valueClauses.join(',\n')}`;
+      await driver.executeRaw(insertSQL);
+      insertedCount += batch.length;
+    }
+
+    // Commit
+    await driver.executeRaw('COMMIT');
+
+    return c.json({
+      success: true,
+      tableName,
+      schema,
+      rowCount: insertedCount,
+      columnCount: activeCols.length,
+    });
+  } catch (err: any) {
+    // Attempt rollback
+    try {
+      const driver = await getDriver(c);
+      await driver.executeRaw('ROLLBACK');
+    } catch {}
+
+    return c.json({ success: false, error: formatDbError(err) }, 500);
+  }
+});
+
+app.get('/upload/schemas', async (c) => {
+  try {
+    const driver = await getDriver(c);
+    const result = await driver.executeRaw(
+      `SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT LIKE 'pg_%' AND schema_name != 'information_schema' ORDER BY schema_name`
+    );
+    return c.json({
+      success: true,
+      schemas: (result.rows || []).map((r: any) => r.schema_name),
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: formatDbError(err) });
+  }
 });
 
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3003;

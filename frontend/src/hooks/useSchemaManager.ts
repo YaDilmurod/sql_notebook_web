@@ -43,12 +43,17 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
   }, [isConnected]);
 
   const handleDropObject = useCallback(async (tableName: string, tableType: string, schemaName: string) => {
-    const readableType = tableType === 'materialized_view' ? 'materialized view' : 'view';
+    const readableType = tableType === 'materialized_view' ? 'materialized view' : tableType === 'view' ? 'view' : 'table';
+    const titleType = tableType === 'materialized_view' ? 'Materialized View' : tableType === 'view' ? 'View' : 'Table';
     const fullName = schemaName !== 'public' ? `${schemaName}.${tableName}` : tableName;
     
+    const warningMsg = tableType === 'table' 
+      ? `Are you sure you want to drop the table "${fullName}"? This will permanently delete all data and dependent objects (CASCADE).`
+      : `Are you sure you want to drop the ${readableType} "${fullName}"?`;
+
     const confirmed = await confirm({
-      title: `Drop ${tableType === 'materialized_view' ? 'Materialized View' : 'View'}`,
-      message: `Are you sure you want to drop the ${readableType} "${fullName}"?`,
+      title: `Drop ${titleType}`,
+      message: warningMsg,
       confirmLabel: 'Drop',
       cancelLabel: 'Cancel',
       isDanger: true

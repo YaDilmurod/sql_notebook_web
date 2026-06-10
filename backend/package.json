@@ -2,9 +2,9 @@
   "name": "backend",
   "type": "commonjs",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "npm install && tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "npm install && node dist/index.js",
     "clean-outputs": "tsx src/scripts/clean-outputs.ts",
     "update-patient-journey": "tsx src/scripts/update-patient-journey.ts"
   },
@@ -15,7 +15,8 @@
     "better-sqlite3": "^12.10.0",
     "duckdb": "^1.4.4",
     "hono": "^4.12.19",
-    "pg": "^8.21.0"
+    "pg": "^8.21.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/node": "^20.11.17",
