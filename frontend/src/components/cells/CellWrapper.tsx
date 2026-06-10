@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CELL_TYPES } from '../../types';
 import type { CellData } from '../../types';
+import type { SavedConnection } from '../../api/client';
 import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
 import InformationCell from './InformationCell';
 import SqlCell from './SqlCell';
@@ -25,7 +26,7 @@ import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { Edit2, Play, Loader2, Square, History } from 'lucide-react';
+import { Edit2, Play, Loader2, Square, History, Database } from 'lucide-react';
 import { getQueryAtCursor } from './sqlParser';
 import { apiClient } from '../../api/client';
 
@@ -41,12 +42,13 @@ interface CellWrapperProps {
   executeCell: (cellId: string, queryOverride?: string) => Promise<void>;
   activeCellId: string | null;
   setActiveCellId: (id: string | null) => void;
+  savedConnections: SavedConnection[];
   onShowHistory?: (cellId: string) => void;
 }
 
 const CellWrapper: React.FC<CellWrapperProps> = ({ 
   cell, idx, cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId, onShowHistory
+  activeCellId, setActiveCellId, savedConnections, onShowHistory
 }) => {
 
   const toast = useToast();
@@ -71,6 +73,21 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   const [tempName, setTempName] = React.useState('');
   const [isRunHovered, setIsRunHovered] = React.useState(false);
   const [isLeftRunHovered, setIsLeftRunHovered] = React.useState(false);
+  const [showConnDropdown, setShowConnDropdown] = React.useState(false);
+  const connDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  // Close connection dropdown on click outside
+  React.useEffect(() => {
+    if (!showConnDropdown) return;
+    const handleClick = (e: MouseEvent) => {
+      if (connDropdownRef.current && !connDropdownRef.current.contains(e.target as Node)) {
+        setShowConnDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showConnDropdown]);
+
   const meta = CELL_TYPES[cell.type] || { label: 'Unknown', badgeClass: '', needsConnection: false };
   const isSystemCell = cell.type === 'connection' || cell.type === 'schema';
   const disabled = !isConnected && meta.needsConnection;
@@ -313,6 +330,57 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           </div>
         )}
 
+        {/* Per-cell Connection Selector */}
+        {cell.type === 'sql' && savedConnections.length > 0 && (
+          <div className="cell-conn-selector" ref={connDropdownRef}>
+            <button
+              className={`cell-conn-btn ${cell.connectionOverride ? 'cell-conn-btn-override' : ''}`}
+              onClick={() => setShowConnDropdown(!showConnDropdown)}
+              title={cell.connectionOverride ? `Using: ${cell.connectionOverride.connectionName}` : 'Using default connection'}
+            >
+              <Database size={12} />
+              <span>{cell.connectionOverride ? cell.connectionOverride.connectionName : 'Default'}</span>
+            </button>
+            {showConnDropdown && (
+              <div className="cell-conn-dropdown">
+                <button
+                  className={`cell-conn-dropdown-item ${!cell.connectionOverride ? 'active' : ''}`}
+                  onClick={() => {
+                    updateCell(cell.id, c => {
+                      const { connectionOverride: _, ...rest } = c;
+                      return rest as CellData;
+                    });
+                    setShowConnDropdown(false);
+                  }}
+                >
+                  <Database size={12} />
+                  <span>Default (main panel)</span>
+                </button>
+                {savedConnections.map(conn => (
+                  <button
+                    key={conn.id}
+                    className={`cell-conn-dropdown-item ${cell.connectionOverride?.connectionId === conn.id ? 'active' : ''}`}
+                    onClick={() => {
+                      updateCell(cell.id, c => ({
+                        ...c,
+                        connectionOverride: {
+                          connectionId: conn.id,
+                          connectionString: conn.connection_string,
+                          connectionName: conn.name
+                        }
+                      }));
+                      setShowConnDropdown(false);
+                    }}
+                  >
+                    <Database size={12} />
+                    <span>{conn.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Run Button (placed after initial buttons on the left to avoid toast overlap) */}
         {(cell.type === 'sql' || cell.type === 'ducksql' || cell.type === 'chart' || cell.type === 'summary') && (
           <div style={{ display: 'flex', alignItems: 'center', marginLeft: '12px' }}>
@@ -471,6 +539,7 @@ const areEqual = (prevProps: CellWrapperProps, nextProps: CellWrapperProps) => {
   if (wasActive !== isActive) return false;
   
   if (prevProps.cells.length !== nextProps.cells.length) return false;
+  if (prevProps.savedConnections !== nextProps.savedConnections) return false;
 
   // Chart and summary cells need to update if the list of SQL cells or their names/outputs changed
   if (prevProps.cell.type === 'chart' || prevProps.cell.type === 'summary') {

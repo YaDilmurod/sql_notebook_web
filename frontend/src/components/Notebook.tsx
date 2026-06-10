@@ -1,6 +1,7 @@
 import React from 'react';
 import { CELL_TYPES } from '../types';
 import type { CellData, CellType } from '../types';
+import type { SavedConnection } from '../api/client';
 import CellWrapper from './cells/CellWrapper';
 
 interface NotebookProps {
@@ -13,6 +14,7 @@ interface NotebookProps {
   executeCell: (cellId: string) => Promise<void>;
   activeCellId: string | null;
   setActiveCellId: (id: string | null) => void;
+  savedConnections: SavedConnection[];
   onShowHistory?: (cellId: string) => void;
 }
 
@@ -20,7 +22,7 @@ const INSERTABLE_TYPES: CellType[] = ['sql', 'ducksql', 'information', 'chart', 
 
 const Notebook: React.FC<NotebookProps> = ({ 
   cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId, onShowHistory
+  activeCellId, setActiveCellId, savedConnections, onShowHistory
 }) => {
   const insertCell = (pos: number, type: CellType) => {
     saveHistorySnapshot();
@@ -85,6 +87,7 @@ const Notebook: React.FC<NotebookProps> = ({
                 executeCell={executeCell}
                 activeCellId={activeCellId}
                 setActiveCellId={setActiveCellId}
+                savedConnections={savedConnections}
                 onShowHistory={onShowHistory}
               />
             </React.Fragment>

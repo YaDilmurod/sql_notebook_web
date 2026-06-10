@@ -480,11 +480,17 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Sorting...', startTime: Date.now() } }));
     try {
       const isReset = direction === 'RESET';
+      const overrideConnStr = currentCell.connectionOverride?.connectionString;
       const res = await apiClient.execute(
         currentCell.content, 
         currentCell.name || 'table', 
         isReset ? undefined : column, 
-        isReset ? undefined : direction
+        isReset ? undefined : direction,
+        undefined,
+        undefined,
+        500,
+        undefined,
+        overrideConnStr
       );
       if (res.error) {
         const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
@@ -514,7 +520,8 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     const currentCell = cellRef.current;
     updateCell(currentCell.id, c => ({ ...c, _lastStatus: { type: 'running', text: 'Filtering...', startTime: Date.now() } }));
     try {
-      const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, expr);
+      const overrideConnStr = currentCell.connectionOverride?.connectionString;
+      const res = await apiClient.execute(currentCell.content, currentCell.name || 'table', undefined, undefined, expr, undefined, 500, undefined, overrideConnStr);
       if (res.error) {
         const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
         updateCell(currentCell.id, c => ({ 
@@ -541,6 +548,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
 
   const handleProfileColumn = React.useCallback(async (columnName: string, filterExpr?: string) => {
     const currentCell = cellRef.current;
+    const overrideConnStr = currentCell.connectionOverride?.connectionString;
     const res = await apiClient.execute(
       currentCell.content, 
       currentCell.name || 'table', 
@@ -549,7 +557,8 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
       filterExpr, 
       true,
       undefined,
-      columnName
+      columnName,
+      overrideConnStr
     );
     if (res.error) throw new Error(res.error);
     if (!res.rows || res.rows.length === 0) throw new Error('No profile data returned');

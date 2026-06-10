@@ -8,11 +8,20 @@ export interface CellStatus {
   startTime?: number;
 }
 
+export interface ConnectionOverride {
+  connectionId: number;       // saved connection ID
+  connectionString: string;   // actual conn string for execution
+  connectionName: string;     // display name
+}
+
 export interface CellData {
   id: string; // Unique ID for React keys
   type: CellType;
   content: string;
   name?: string;
+  
+  // Per-cell connection override (undefined = use main panel connection)
+  connectionOverride?: ConnectionOverride;
   
   // Runtime State
   _collapsed?: boolean;

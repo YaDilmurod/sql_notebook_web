@@ -5,6 +5,7 @@ import NavigatorPanel from './components/ui/NavigatorPanel';
 import ProjectSelectorModal from './components/ui/ProjectSelectorModal';
 import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft, Upload } from 'lucide-react';
 import { apiClient } from './api/client';
+import type { SavedConnection } from './api/client';
 import { useNotebookHistory } from './hooks/useNotebookHistory';
 import { useProjectManager } from './hooks/useProjectManager';
 import { useSchemaManager } from './hooks/useSchemaManager';
@@ -51,6 +52,14 @@ function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [historyCellFilter, setHistoryCellFilter] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
+
+  // Fetch saved connections on mount and when connection state changes
+  useEffect(() => {
+    apiClient.getSavedConnections().then(conns => {
+      if (Array.isArray(conns)) setSavedConnections(conns);
+    }).catch(() => {});
+  }, [isConnected]);
 
   // Foreign Key Preview State
   const [fkPreview, setFkPreview] = useState<{ schema: string; table: string; column: string; value: string } | null>(null);
@@ -209,9 +218,10 @@ function App() {
     
     try {
       const cellName = cell.name || `table_${cellIdx}`;
+      const overrideConnStr = cell.connectionOverride?.connectionString;
       const res = cell.type === 'ducksql'
         ? await apiClient.executeDuckDb(queryToRun, cellName)
-        : await apiClient.execute(queryToRun, cellName);
+        : await apiClient.execute(queryToRun, cellName, undefined, undefined, undefined, undefined, 500, undefined, overrideConnStr);
       
       if (res.error) {
         const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
@@ -669,6 +679,7 @@ function App() {
             executeCell={executeCell}
             activeCellId={activeCellId}
             setActiveCellId={setActiveCellId}
+            savedConnections={savedConnections}
             onShowHistory={(cellId) => {
               setHistoryCellFilter(cellId);
               setIsHistoryOpen(true);

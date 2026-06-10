@@ -163,6 +163,15 @@ function getHeaders(extraHeaders: Record<string, string> = {}): Record<string, s
   return headers;
 }
 
+function getHeadersForConnection(connectionString: string | undefined, extraHeaders: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extraHeaders };
+  const connStr = connectionString || activeConnectionString;
+  if (connStr) {
+    headers['x-connection-string'] = connStr;
+  }
+  return headers;
+}
+
 
 async function withAutoReconnect<T>(fn: () => Promise<T>): Promise<T> {
   const result = await fn();
@@ -261,12 +270,13 @@ export const apiClient = {
     filterExpr?: string, 
     profile?: boolean,
     maxRows = 500,
-    profileColumn?: string
+    profileColumn?: string,
+    overrideConnectionString?: string
   ): Promise<ExecuteResult> {
     return withAutoReconnect(async () => {
       const res = await fetch(`${API_BASE}/execute`, {
         method: 'POST',
-        headers: getHeaders({ 'Content-Type': 'application/json' }),
+        headers: getHeadersForConnection(overrideConnectionString, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
       });
       const data = await res.json();

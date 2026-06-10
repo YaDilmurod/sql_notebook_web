@@ -565,5 +565,96 @@ button[disabled] {
 .md-editor-contenteditable h1 { font-size: 1.8em; margin-top: 0; }
 .md-editor-contenteditable p { margin-bottom: 1em; }
 
+/* ── Per-Cell Connection Selector ── */
+.cell-conn-selector {
+  position: relative;
+  margin-left: 8px;
+}
 
+.cell-conn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.cell-conn-btn:hover {
+  background: var(--bg-surface);
+  border-color: var(--text-muted);
+  color: var(--text-main);
+}
+
+.cell-conn-btn-override {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.cell-conn-btn-override:hover {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.cell-conn-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 200px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+  padding: 4px;
+}
+
+.cell-conn-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background 0.1s ease;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.cell-conn-dropdown-item:hover {
+  background: var(--bg-surface-hover);
+}
+
+.cell-conn-dropdown-item.active {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
+.cell-conn-dropdown-item svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.cell-conn-dropdown-item.active svg {
+  color: var(--primary);
+}
 
