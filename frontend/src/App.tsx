@@ -56,8 +56,10 @@ function App() {
 
   // Fetch saved connections on mount and when connection state changes
   useEffect(() => {
-    apiClient.getSavedConnections().then(conns => {
-      if (Array.isArray(conns)) setSavedConnections(conns);
+    apiClient.getSavedConnections().then(res => {
+      if (res.success && Array.isArray(res.connections)) {
+        setSavedConnections(res.connections);
+      }
     }).catch(() => {});
   }, [isConnected]);
 

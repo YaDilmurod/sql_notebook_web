@@ -331,7 +331,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         )}
 
         {/* Per-cell Connection Selector */}
-        {cell.type === 'sql' && savedConnections.length > 0 && (
+        {cell.type === 'sql' && (
           <div className="cell-conn-selector" ref={connDropdownRef}>
             <button
               className={`cell-conn-btn ${cell.connectionOverride ? 'cell-conn-btn-override' : ''}`}
