@@ -77,6 +77,28 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
     }
   }, [fetchSchema, toast, confirm]);
 
+  const handleRefreshMatView = useCallback(async (tableName: string, schemaName: string) => {
+    const fullName = schemaName !== 'public' ? `${schemaName}.${tableName}` : tableName;
+    const escapedSchema = schemaName.includes('"') ? schemaName : `"${schemaName}"`;
+    const escapedTable = tableName.includes('"') ? tableName : `"${tableName}"`;
+    toast.info(`Refreshing materialized view "${fullName}"...`);
+    try {
+      const res = await apiClient.execute(
+        `REFRESH MATERIALIZED VIEW ${escapedSchema}.${escapedTable}`,
+        '_refresh', undefined, undefined, undefined, undefined, 0
+      );
+      if (res.error) {
+        toast.error(`Refresh failed: ${res.error}`);
+      } else {
+        toast.success(`Materialized view "${fullName}" refreshed successfully`);
+        await fetchSchema();
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Refresh failed: ${msg}`);
+    }
+  }, [fetchSchema, toast]);
+
   const handlePreviewTable = useCallback(async (tableName: string) => {
     setPreviewTable(tableName);
   }, []);
@@ -140,6 +162,7 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
     ddlError,
     fetchSchema,
     handleDropObject,
+    handleRefreshMatView,
     handlePreviewTable,
     handleGlobalViewDdl,
     setShowFullscreenErd,

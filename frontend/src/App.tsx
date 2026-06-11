@@ -145,6 +145,7 @@ function App() {
     ddlError,
     fetchSchema,
     handleDropObject,
+    handleRefreshMatView,
     handlePreviewTable,
     handleGlobalViewDdl,
     setShowFullscreenErd,
@@ -660,6 +661,7 @@ function App() {
                     onPreviewTable={handlePreviewTable}
                     onViewDdl={handleGlobalViewDdl}
                     onDropObject={handleDropObject}
+                    onRefreshMatView={handleRefreshMatView}
                     showDetails={showDetails}
                   />
                 ) : (

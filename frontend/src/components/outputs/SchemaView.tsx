@@ -69,6 +69,12 @@ const TrashIcon = () => (
   </svg>
 );
 
+const RefreshCwIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+  </svg>
+);
+
 function isTimezoneAware(dataType: string): boolean {
   const dt = dataType.toLowerCase();
   return dt.includes('timestamptz') || dt.includes('timestamp with time zone')
@@ -85,6 +91,7 @@ interface SchemaViewProps {
   onPreviewTable?: (tableName: string) => void;
   onViewDdl?: (tableName: string, tableType: string, schemaName: string) => void;
   onDropObject?: (tableName: string, tableType: string, schemaName: string) => void;
+  onRefreshMatView?: (tableName: string, schemaName: string) => void;
   showDetails?: boolean;
 }
 
@@ -94,6 +101,7 @@ const SchemaView: React.FC<SchemaViewProps> = ({
   onPreviewTable,
   onViewDdl,
   onDropObject,
+  onRefreshMatView,
   showDetails = false
 }) => {
   const [openSchemas, setOpenSchemas] = useState<Record<string, boolean>>({});
@@ -240,6 +248,18 @@ const SchemaView: React.FC<SchemaViewProps> = ({
                         >
                           <DdlIcon />
                         </button>
+                        {t.tableType === 'materialized_view' && onRefreshMatView && (
+                          <button 
+                            className="sch-refresh-btn" 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRefreshMatView(t.name, t.schema);
+                            }}
+                            title="Refresh materialized view"
+                          >
+                            <RefreshCwIcon />
+                          </button>
+                        )}
                         <button 
                             className="sch-delete-btn" 
                             onClick={(e) => {
