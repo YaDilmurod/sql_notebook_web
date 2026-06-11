@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import type { CellData } from '../../types';
 import DataTable from '../outputs/DataTable';
 import { apiClient } from '../../api/client';
@@ -490,7 +491,8 @@ const SqlCell: React.FC<SqlCellProps> = ({
       
       if (matched.length > 0) {
         const caret = getCaretCoordinates(target, pos);
-        setCoords({ top: caret.top + caret.height, left: caret.left });
+        const rect = target.getBoundingClientRect();
+        setCoords({ top: rect.top + caret.top + caret.height, left: rect.left + caret.left });
         setSuggestions(matched);
         setSelectedIndex(0);
         setCurrentWordInfo({ word, start, end: pos });
@@ -997,14 +999,16 @@ const SqlCell: React.FC<SqlCellProps> = ({
               }}
               placeholder="Enter SQL script here..."
             />
-            {showAutocomplete && (
+            {showAutocomplete && createPortal(
               <AutocompleteDropdown
                 suggestions={suggestions}
                 selectedIndex={selectedIndex}
                 top={coords.top}
                 left={coords.left}
                 onSelect={insertSuggestion}
-              />
+                position="fixed"
+              />,
+              document.body
             )}
           </div>
         </div>
