@@ -367,14 +367,19 @@ const ConnectionPanel = forwardRef<ConnectionPanelHandle, ConnectionPanelProps>(
     }
   };
 
-  const handleSetupLocalDB = async () => {
+  const [setupPassword, setSetupPassword] = useState('');
+  const [showSetupPassword, setShowSetupPassword] = useState(false);
+
+  const handleSetupLocalDB = async (passwordOverride?: string) => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await apiClient.setupLocalDB();
+      const res = await apiClient.setupLocalDB(passwordOverride || setupPassword || undefined);
       if (res.success && res.dbName) {
         setIsConnected(true);
         setDbName(res.dbName);
+        setShowSetupPassword(false);
+        setSetupPassword('');
         if (res.connection) {
           await loadSavedConnections();
           setSelectedConnId(res.connection.id);
@@ -384,7 +389,12 @@ const ConnectionPanel = forwardRef<ConnectionPanelHandle, ConnectionPanelProps>(
         }
         toast.success(`Successfully set up and connected to "${res.dbName}"! Created sample tables and mock data.`);
       } else {
-        setErrorMsg(res.error || 'Failed to setup local database');
+        if (res.authError) {
+          setShowSetupPassword(true);
+          setErrorMsg('Password required — enter your PostgreSQL password below.');
+        } else {
+          setErrorMsg(res.error || 'Failed to setup local database');
+        }
         toast.error(`Setup failed: ${res.error || 'Unknown error'}`);
       }
     } catch (err: unknown) {
@@ -895,22 +905,78 @@ const ConnectionPanel = forwardRef<ConnectionPanelHandle, ConnectionPanelProps>(
                 <Plus size={14} />
                 Configure Connection
               </button>
-              <button
-                className="btn-sidebar-conn secondary"
-                onClick={handleSetupLocalDB}
-                disabled={loading}
-                title="Quickly set up a local test database"
-                style={{
-                  width: '100%',
-                  background: 'color-mix(in srgb, var(--success) 8%, var(--bg-surface-hover))',
-                  borderColor: 'color-mix(in srgb, var(--success) 30%, var(--border-color))',
-                  color: 'var(--success)',
-                  fontWeight: 600
-                }}
-              >
-                {loading ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
-                {loading ? 'Setting up...' : 'Quick Setup Local DB'}
-              </button>
+              {!showSetupPassword ? (
+                <button
+                  className="btn-sidebar-conn secondary"
+                  onClick={() => handleSetupLocalDB()}
+                  disabled={loading}
+                  title="Quickly set up a local test database"
+                  style={{
+                    width: '100%',
+                    background: 'color-mix(in srgb, var(--success) 8%, var(--bg-surface-hover))',
+                    borderColor: 'color-mix(in srgb, var(--success) 30%, var(--border-color))',
+                    color: 'var(--success)',
+                    fontWeight: 600
+                  }}
+                >
+                  {loading ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+                  {loading ? 'Setting up...' : 'Quick Setup Local DB'}
+                </button>
+              ) : (
+                <div style={{
+                  display: 'flex', flexDirection: 'column', gap: '6px',
+                  padding: '10px', borderRadius: 'var(--border-radius-sm)',
+                  border: '1px solid color-mix(in srgb, var(--warning) 40%, var(--border-color))',
+                  background: 'color-mix(in srgb, var(--warning) 5%, var(--bg-surface))'
+                }}>
+                  <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--warning)' }}>
+                    PostgreSQL Password Required
+                  </div>
+                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                    Your PostgreSQL requires a password (common on Windows).
+                  </div>
+                  <input
+                    type="password"
+                    value={setupPassword}
+                    onChange={(e) => setSetupPassword(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && setupPassword) handleSetupLocalDB(); }}
+                    placeholder="Enter postgres password"
+                    autoFocus
+                    style={{
+                      width: '100%', boxSizing: 'border-box',
+                      padding: '6px 10px', fontSize: 'var(--text-sm)',
+                      borderRadius: 'var(--border-radius-sm)',
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--bg-app)', color: 'var(--text-main)',
+                      outline: 'none'
+                    }}
+                  />
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      className="btn-sidebar-conn secondary"
+                      onClick={() => handleSetupLocalDB()}
+                      disabled={loading || !setupPassword}
+                      style={{
+                        flex: 1,
+                        background: 'color-mix(in srgb, var(--success) 8%, var(--bg-surface-hover))',
+                        borderColor: 'color-mix(in srgb, var(--success) 30%, var(--border-color))',
+                        color: 'var(--success)', fontWeight: 600
+                      }}
+                    >
+                      {loading ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
+                      {loading ? 'Connecting...' : 'Retry with Password'}
+                    </button>
+                    <button
+                      className="btn-sidebar-conn secondary"
+                      onClick={() => { setShowSetupPassword(false); setSetupPassword(''); setErrorMsg(''); }}
+                      disabled={loading}
+                      style={{ padding: '4px 10px', color: 'var(--text-muted)' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="btn-group-row">

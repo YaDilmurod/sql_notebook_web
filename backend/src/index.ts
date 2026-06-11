@@ -174,7 +174,16 @@ app.post('/connect', async (c) => {
 });
 
 app.post('/setup-local-db', async (c) => {
+  let password: string | undefined;
+  try {
+    const body = await c.req.json();
+    password = body?.password;
+  } catch { /* no body is fine */ }
+
   const defaultConnections = [
+    ...(password ? [
+      `postgresql://postgres:${encodeURIComponent(password)}@localhost:5432/postgres`
+    ] : []),
     'postgresql://postgres@localhost:5432/postgres',
     'postgresql://localhost:5432/postgres',
     'postgresql://postgres:postgres@localhost:5432/postgres',
@@ -184,23 +193,32 @@ app.post('/setup-local-db', async (c) => {
   let testDriver = new PostgresDriver();
   let connectedString = '';
   let lastErr: any = null;
+  let isAuthError = false;
 
   for (const connStr of defaultConnections) {
     try {
       await testDriver.connect(connStr);
       connectedString = connStr;
       break;
-    } catch (err) {
+    } catch (err: any) {
       lastErr = err;
+      if (err?.message?.includes('password authentication failed')) {
+        isAuthError = true;
+      }
     }
   }
 
   if (!connectedString) {
     return c.json({
       success: false,
-      error: `Could not connect to PostgreSQL on localhost:5432 with default credentials.\n` +
-             `Please verify PostgreSQL is running.\n` +
-             `Detail: ${lastErr?.message || 'Unknown error'}`
+      authError: isAuthError,
+      error: isAuthError
+        ? `Password authentication failed for PostgreSQL on localhost:5432.\n` +
+          `Please provide your PostgreSQL password.\n` +
+          `Detail: ${lastErr?.message || 'Unknown error'}`
+        : `Could not connect to PostgreSQL on localhost:5432.\n` +
+          `Please verify PostgreSQL is running.\n` +
+          `Detail: ${lastErr?.message || 'Unknown error'}`
     });
   }
 

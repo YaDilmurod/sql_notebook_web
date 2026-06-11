@@ -381,10 +381,11 @@ export const apiClient = {
     });
   },
 
-  async setupLocalDB(): Promise<{ success: boolean; dbName?: string; driverType?: string; connection?: SavedConnection; error?: string }> {
+  async setupLocalDB(password?: string): Promise<{ success: boolean; dbName?: string; driverType?: string; connection?: SavedConnection; authError?: boolean; error?: string }> {
     const res = await fetch(`${API_BASE}/setup-local-db`, {
       method: 'POST',
-      headers: getHeaders()
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(password ? { password } : {})
     });
     const data = await res.json();
     if (data && data.success && data.connection) {
