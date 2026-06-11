@@ -37,7 +37,14 @@ const Modal: React.FC<ModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        // Only close the topmost modal (last overlay in DOM)
+        const overlays = document.querySelectorAll('.sqlnb-modal-overlay');
+        const thisOverlay = document.getElementById(`sqlnb-modal-${id}`);
+        if (overlays.length > 0 && overlays[overlays.length - 1] === thisOverlay) {
+          onClose();
+        }
+      }
     };
 
     document.addEventListener('keydown', handleKeyDown);
@@ -47,7 +54,7 @@ const Modal: React.FC<ModalProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, id]);
 
   if (!isOpen) return null;
 
@@ -56,7 +63,10 @@ const Modal: React.FC<ModalProps> = ({
       className="sqlnb-modal-overlay" 
       id={`sqlnb-modal-${id}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+          onClose();
+        }
       }}
     >
       <div className={`sqlnb-modal sqlnb-modal-${size}`}>

@@ -8,8 +8,7 @@ interface WikiProps {
 
 const Wiki: React.FC<WikiProps> = ({ onClose }) => {
   const [search, setSearch] = useState('');
-  const [dialect, setDialect] = useState<'postgresql' | 'duckdb'>('postgresql');
-  const functions = getSqlFunctions(dialect);
+  const functions = getSqlFunctions();
 
   const sections = useMemo(() => {
     const groups: Record<string, SqlFunctionDef[]> = {};
@@ -218,22 +217,7 @@ const Wiki: React.FC<WikiProps> = ({ onClose }) => {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-          <select
-            value={dialect}
-            onChange={(e) => setDialect(e.target.value as 'postgresql' | 'duckdb')}
-            style={{
-              background: 'transparent',
-              color: 'inherit',
-              border: 'none',
-              fontSize: 'inherit',
-              fontWeight: 'inherit',
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="postgresql">PostgreSQL Reference</option>
-            <option value="duckdb">DuckDB Reference</option>
-          </select>
+          <span style={{ fontSize: 'inherit', fontWeight: 'inherit', color: 'inherit' }}>PostgreSQL Reference</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <input // ignore-reusable 

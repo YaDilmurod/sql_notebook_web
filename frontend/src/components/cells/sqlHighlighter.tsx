@@ -85,3 +85,76 @@ export function highlightSql(code: string): React.ReactNode[] {
 
   return nodes;
 }
+
+/**
+ * Wraps search query matches inside existing syntax-highlighted nodes with <mark> elements.
+ * Preserves all original syntax colors.
+ */
+export function highlightSqlWithSearch(
+  code: string, 
+  searchQuery: string, 
+  activeRange?: { start: number; end: number } | null
+): React.ReactNode[] {
+  const syntaxNodes = highlightSql(code);
+  if (!searchQuery || searchQuery.length < 2) return syntaxNodes;
+
+  const q = searchQuery.toLowerCase();
+  let keyIdx = 0;
+  let globalOffset = 0;
+
+  return syntaxNodes.map((node) => {
+    if (!React.isValidElement(node)) {
+      if (typeof node === 'string') globalOffset += node.length;
+      return node;
+    }
+    const element = node as React.ReactElement<{children?: React.ReactNode}>;
+    const child = element.props.children;
+    if (typeof child !== 'string') return node;
+
+    // Find all matches in this text chunk
+    const text = child;
+    const nodeStart = globalOffset;
+    globalOffset += text.length;
+
+    const parts: React.ReactNode[] = [];
+    let lastEnd = 0;
+    let searchFrom = 0;
+
+    while (searchFrom < text.length) {
+      const matchIdx = text.toLowerCase().indexOf(q, searchFrom);
+      if (matchIdx === -1) break;
+
+      // Text before the match
+      if (matchIdx > lastEnd) {
+        parts.push(text.slice(lastEnd, matchIdx));
+      }
+      
+      const globalMatchStart = nodeStart + matchIdx;
+      const globalMatchEnd = globalMatchStart + searchQuery.length;
+      const isActive = activeRange && activeRange.start === globalMatchStart && activeRange.end === globalMatchEnd;
+
+      // The matched text
+      parts.push(
+        <mark key={`srch-${keyIdx++}`} className={`search-inline-highlight ${isActive ? 'active' : ''}`}>
+          {text.slice(matchIdx, matchIdx + searchQuery.length)}
+        </mark>
+      );
+      lastEnd = matchIdx + searchQuery.length;
+      searchFrom = lastEnd;
+    }
+
+    if (parts.length === 0) return node; // No matches, return original node
+
+    // Add remaining text
+    if (lastEnd < text.length) {
+      parts.push(text.slice(lastEnd));
+    }
+
+    // Clone the original span with the same style but new children
+    return React.cloneElement(node as React.ReactElement<{children?: React.ReactNode}>, {
+      key: `highlighted-${keyIdx++}`,
+      children: parts
+    });
+  });
+}
+

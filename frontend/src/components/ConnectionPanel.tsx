@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import type { CellData } from '../types';
 import { apiClient } from '../api/client';
 import type { SavedConnection, DbPrivilegesResult } from '../api/client';
@@ -44,7 +44,11 @@ function composeConnStr(host: string, port: string, database: string, user: stri
   return `postgres://${user}${password ? ':'+password : ''}@${host}:${port}/${database}`;
 }
 
-const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
+export interface ConnectionPanelHandle {
+  openPrivileges: () => void;
+}
+
+const ConnectionPanel = forwardRef<ConnectionPanelHandle, ConnectionPanelProps>(({
   connectionCell,
   updateCell,
   isConnected,
@@ -52,7 +56,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   dbName,
   setDbName,
   onConnectionSaved
-}) => {
+}, ref) => {
   const toast = useToast();
   const { confirm } = useConfirm();
   
@@ -254,6 +258,10 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       setPrivLoading(false);
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    openPrivileges: handleOpenPrivileges
+  }));
 
   const loadSavedConnections = React.useCallback(async () => {
     try {
@@ -577,15 +585,6 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             style={{ marginRight: '6px', padding: '4px', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-subtle)' }}
           >
             <Edit3 size={14} />
-          </button>
-          <button
-            className="btn-conn-privileges"
-            onClick={handleOpenPrivileges}
-            disabled={loading || privLoading}
-            title="View Credentials Permissions"
-            style={{ marginRight: '6px' }}
-          >
-            {privLoading ? <Loader2 size={14} className="spin" /> : <Shield size={14} />}
           </button>
           <button
             className="btn-conn-disconnect"
@@ -1160,6 +1159,8 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       </Modal>
     </div>
   );
-};
+});
+
+ConnectionPanel.displayName = 'ConnectionPanel';
 
 export default React.memo(ConnectionPanel);

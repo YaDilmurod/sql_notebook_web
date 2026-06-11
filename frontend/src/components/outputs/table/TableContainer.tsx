@@ -669,10 +669,14 @@ const TableContainer: React.FC<TableContainerProps> = ({
         fontFamily: 'var(--font-sans)',
         color: 'var(--text-main)',
         outline: 'none',
-        position: 'relative'
+        position: 'relative',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0
       }}
     >
-      <div className="sqlnb-data-wrapper sqlnb-border-all" style={{ border: '1px solid var(--border-color)', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+      <div className="sqlnb-data-wrapper sqlnb-border-all" style={{ border: '1px solid var(--border-color)', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         {/* Table Toolbar */}
         <div style={{
           display: 'flex',
@@ -710,7 +714,7 @@ const TableContainer: React.FC<TableContainerProps> = ({
             </button>
           )}
         </div>
-        <div ref={gridRef} className="sqlnb-table-container" style={{ maxHeight: isModal ? 'calc(90vh - 200px)' : '400px', overflow: 'auto', background: 'var(--bg-surface)', overscrollBehavior: 'auto', flexShrink: 1 }}>
+        <div ref={gridRef} className="sqlnb-table-container" style={{ flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--bg-surface)', overscrollBehavior: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', whiteSpace: 'nowrap' }}>
             <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', boxShadow: '0 1px 0 var(--border-color)', zIndex: 4 }}>
               <tr>

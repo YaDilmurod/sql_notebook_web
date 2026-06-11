@@ -16,13 +16,14 @@ interface NotebookProps {
   setActiveCellId: (id: string | null) => void;
   savedConnections: SavedConnection[];
   onShowHistory?: (cellId: string) => void;
+  onToggleIdeMode?: (cellId: string) => void;
 }
 
-const INSERTABLE_TYPES: CellType[] = ['sql', 'ducksql', 'information', 'chart', 'summary'];
+const INSERTABLE_TYPES: CellType[] = ['sql', 'information', 'chart', 'summary'];
 
 const Notebook: React.FC<NotebookProps> = ({ 
   cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId, savedConnections, onShowHistory
+  activeCellId, setActiveCellId, savedConnections, onShowHistory, onToggleIdeMode
 }) => {
   const insertCell = (pos: number, type: CellType) => {
     saveHistorySnapshot();
@@ -89,6 +90,7 @@ const Notebook: React.FC<NotebookProps> = ({
                 setActiveCellId={setActiveCellId}
                 savedConnections={savedConnections}
                 onShowHistory={onShowHistory}
+                onToggleIdeMode={onToggleIdeMode}
               />
             </React.Fragment>
           );

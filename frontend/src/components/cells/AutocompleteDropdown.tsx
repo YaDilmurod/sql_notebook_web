@@ -36,7 +36,12 @@ const AutocompleteDropdown: React.FC<AutocompleteDropdownProps> = ({
     if (containerRef.current) {
       const activeElement = containerRef.current.children[selectedIndex] as HTMLElement;
       if (activeElement) {
-        activeElement.scrollIntoView({ block: 'nearest' });
+        const container = containerRef.current;
+        if (activeElement.offsetTop < container.scrollTop) {
+          container.scrollTop = activeElement.offsetTop;
+        } else if (activeElement.offsetTop + activeElement.offsetHeight > container.scrollTop + container.offsetHeight) {
+          container.scrollTop = activeElement.offsetTop + activeElement.offsetHeight - container.offsetHeight;
+        }
       }
     }
   }, [selectedIndex]);

@@ -48,6 +48,32 @@
   border-right-color: transparent !important;
 }
 
+.panel-resize-handle {
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+  transition: background 0.15s;
+}
+
+.panel-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 1px;
+  width: 2px;
+  height: 100%;
+  background: transparent;
+  transition: background 0.15s;
+  border-radius: 1px;
+}
+
+.panel-resize-handle:hover::after {
+  background: var(--primary);
+}
+
 .sidebar-header {
   padding: 14px 18px;
   border-bottom: 1px solid var(--border-color);
@@ -55,6 +81,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .sidebar-title {

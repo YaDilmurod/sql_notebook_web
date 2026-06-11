@@ -3,7 +3,7 @@ import type { CellData } from './types';
 import Notebook from './components/Notebook';
 import NavigatorPanel from './components/ui/NavigatorPanel';
 import ProjectSelectorModal from './components/ui/ProjectSelectorModal';
-import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft, Upload } from 'lucide-react';
+import { Play, RefreshCw, Save, Plus, FileCode2, Loader2, FolderOpen, Edit2, BookOpen, Keyboard, GitFork, History, PanelLeft, Upload, Maximize2, Minimize2, Shield, Settings } from 'lucide-react';
 import { apiClient } from './api/client';
 import type { SavedConnection } from './api/client';
 import { useNotebookHistory } from './hooks/useNotebookHistory';
@@ -21,11 +21,15 @@ import { useToast } from './context/ToastContext';
 import DdlModal from './components/outputs/DdlModal';
 import SchemaView from './components/outputs/SchemaView';
 import ConnectionPanel from './components/ConnectionPanel';
+import type { ConnectionPanelHandle } from './components/ConnectionPanel';
 import ErdModal from './components/outputs/ErdModal';
 import FkPreviewModal from './components/outputs/FkPreviewModal';
 import TablePreviewModal from './components/outputs/TablePreviewModal';
 import ProjectDiffModal from './components/ui/ProjectDiffModal';
 import FileUploadModal from './components/FileUploadModal';
+import SearchBar from './components/ui/SearchBar';
+import { SearchProvider, type SearchMatchInfo } from './context/SearchContext';
+import IdeView from './components/IdeView';
 
 const isMac = typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || navigator.platform || '');
 
@@ -52,7 +56,12 @@ function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [historyCellFilter, setHistoryCellFilter] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeSearchMatch, setActiveSearchMatch] = useState<SearchMatchInfo | null>(null);
   const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
+  const [ideMode, setIdeMode] = useState(false);
+  const [ideActiveCellId, setIdeActiveCellId] = useState<string | null>(null);
 
   // Fetch saved connections on mount and when connection state changes
   useEffect(() => {
@@ -149,9 +158,21 @@ function App() {
     return saved !== null ? saved === 'true' : true;
   });
 
+  const [panelWidth, setPanelWidth] = useState<number>(() => {
+    const saved = localStorage.getItem('sql_notebook_panel_width');
+    return saved ? Math.max(220, Math.min(600, Number(saved))) : 360;
+  });
+  const panelResizing = useRef(false);
+  const connectionPanelRef = useRef<ConnectionPanelHandle>(null);
+  const [isPanelSettingsOpen, setIsPanelSettingsOpen] = useState(false);
+
   useEffect(() => {
     localStorage.setItem('sql_notebook_show_connection_panel', String(showConnectionPanel));
   }, [showConnectionPanel]);
+
+  useEffect(() => {
+    localStorage.setItem('sql_notebook_panel_width', String(panelWidth));
+  }, [panelWidth]);
 
   // Keep API client updated with the active connection string for automatic reconnection
   useEffect(() => {
@@ -198,7 +219,7 @@ function App() {
     if (cellIdx === -1) return;
     const cell = cellsRef.current[cellIdx];
     
-    if (cell.type !== 'sql' && cell.type !== 'ducksql') return;
+    if (cell.type !== 'sql') return;
 
     // Clear active table filters for this cell when running the main query
     const idx = (() => {
@@ -221,9 +242,7 @@ function App() {
     try {
       const cellName = cell.name || `table_${cellIdx}`;
       const overrideConnStr = cell.connectionOverride?.connectionString;
-      const res = cell.type === 'ducksql'
-        ? await apiClient.executeDuckDb(queryToRun, cellName)
-        : await apiClient.execute(queryToRun, cellName, undefined, undefined, undefined, undefined, 500, undefined, overrideConnStr);
+      const res = await apiClient.execute(queryToRun, cellName, undefined, undefined, undefined, undefined, 500, undefined, overrideConnStr);
       
       if (res.error) {
         const isCancelled = res.error.includes('canceling statement due to user request') || res.error.includes('Connection terminated unexpectedly');
@@ -358,7 +377,7 @@ function App() {
       setIsRunningAll(true);
     }
     
-    const sqlCells = cellsRef.current.filter(c => c.type === 'sql' || c.type === 'ducksql');
+    const sqlCells = cellsRef.current.filter(c => c.type === 'sql');
     if (sqlCells.length > 0) {
       for (const cell of sqlCells) {
         await executeCell(cell.id);
@@ -388,7 +407,6 @@ function App() {
     setIsHistoryOpen(false);
     toast.success('Query inserted as a new cell');
   }, [cells, setCells, saveHistorySnapshot, toast]);
-
   // Hook global keyboard shortcuts
   useKeyboardShortcuts({
     cells,
@@ -400,6 +418,7 @@ function App() {
     runAllSql,
     setIsWikiOpen,
     setIsShortcutsOpen,
+    setIsSearchOpen,
     undo,
     redo
   });
@@ -428,28 +447,25 @@ function App() {
 
 
   return (
+    <SearchProvider query={searchQuery} activeMatch={activeSearchMatch}>
     <div id="app">
+
       <div className="notebook-toolbar">
-        {/* Connection Panel Sidebar Toggle */}
-        <button 
-          className="btn-action" 
-          onClick={() => setShowConnectionPanel(prev => !prev)}
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            width: '28px', 
-            height: '28px', 
-            padding: 0,
-            marginRight: '8px',
-            backgroundColor: showConnectionPanel ? 'var(--bg-surface-hover)' : 'var(--bg-surface)',
-            color: showConnectionPanel ? 'var(--text-main)' : 'var(--text-subtle)',
-            borderColor: showConnectionPanel ? 'var(--text-subtle)' : 'var(--border-color)'
-          }}
-          title={showConnectionPanel ? "Collapse Connection Panel" : "Expand Connection Panel"}
-        >
-          <PanelLeft size={16} />
-        </button>
+        {/* Show Panel button (only when panel is hidden) */}
+        {!showConnectionPanel && (
+          <button 
+            className="btn-action" 
+            onClick={() => setShowConnectionPanel(true)}
+            style={{ 
+              display: 'flex', alignItems: 'center', justifyContent: 'center', 
+              width: '28px', height: '28px', padding: 0, marginRight: '8px',
+              color: 'var(--text-subtle)', borderColor: 'var(--border-color)'
+            }}
+            title="Show Connection Panel"
+          >
+            <PanelLeft size={16} />
+          </button>
+        )}
 
         {/* Project Management UI */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderRight: '1px solid var(--border-color)', paddingRight: '12px', marginRight: '4px' }}>
@@ -567,6 +583,38 @@ function App() {
         </button>
 
         <button 
+          className={`btn-action ${ideMode ? 'btn-ide-active' : ''}`}
+          onClick={() => {
+            if (ideMode) {
+              setIdeMode(false);
+            } else {
+              const firstSqlCell = cells.find(c => c.type === 'sql');
+              if (firstSqlCell) {
+                setIdeMode(true);
+                setIdeActiveCellId(firstSqlCell.id);
+              }
+            }
+          }}
+          style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '4px', 
+            fontSize: 'var(--text-sm)', 
+            marginLeft: '12px',
+            ...(ideMode ? {
+              backgroundColor: 'color-mix(in srgb, var(--primary) 12%, var(--bg-surface))',
+              borderColor: 'color-mix(in srgb, var(--primary) 40%, var(--border-color))',
+              color: 'var(--primary)',
+              fontWeight: 600
+            } : {})
+          }}
+          title={ideMode ? 'Switch to Notebook View' : 'Switch to IDE View'}
+        >
+          {ideMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          {ideMode ? 'Notebook' : 'IDE'}
+        </button>
+
+        <button 
           className="btn-run-all" 
           id="btn-run-all" 
           onClick={() => runAllSql()} 
@@ -583,52 +631,13 @@ function App() {
 
 
       <div className="app-workspace">
-        <aside className={`connection-panel ${!showConnectionPanel ? 'collapsed' : ''}`}>
-          <div className="sidebar-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', paddingBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 className="sidebar-title">Connection Panel</h3>
-              {isConnected && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button 
-                    className="btn-action" 
-                    onClick={() => setIsUploadModalOpen(true)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
-                    title="Import CSV / Excel / Parquet File"
-                  >
-                    <Upload size={12} />
-                    <span>Import</span>
-                  </button>
-                  <button 
-                    className="btn-action" 
-                    onClick={() => setShowFullscreenErd(true)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
-                    title="Show ERD Diagram"
-                  >
-                    <GitFork size={12} />
-                    <span>ERD</span>
-                  </button>
-                  <button 
-                    className="btn-action" 
-                    onClick={fetchSchema}
-                    disabled={schemaLoading}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 6px' }}
-                    title="Refresh Database Schema"
-                  >
-                    {schemaLoading ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
-                    <span>Refresh</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            {isConnected && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none', fontWeight: 500 }}>
-                <input type="checkbox" checked={showDetails} onChange={(e) => setShowDetails(e.target.checked)} style={{ cursor: 'pointer', accentColor: 'var(--primary)' }} />
-                <span>Show sizes & counts</span>
-              </label>
-            )}
+        <aside className={`connection-panel ${!showConnectionPanel ? 'collapsed' : ''}`} style={showConnectionPanel ? { width: panelWidth } : undefined}>
+          <div className="sidebar-header">
+            <h3 className="sidebar-title">Connection Panel</h3>
           </div>
-          <div className="sidebar-content" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100% - 40px)' }}>
+          <div className="sidebar-content" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <ConnectionPanel 
+              ref={connectionPanelRef}
               connectionCell={connectionCell}
               updateCell={updateCell}
               isConnected={isConnected}
@@ -666,35 +675,171 @@ function App() {
               </div>
             )}
           </div>
+          {/* Settings & Panel Toggle Bar */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '6px 12px',
+            borderTop: '1px solid var(--border-color)',
+            background: 'var(--bg-surface)',
+            flexShrink: 0
+          }}>
+            <button 
+              className="btn-action" 
+              onClick={() => setIsPanelSettingsOpen(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 8px' }}
+              title="Panel Settings"
+            >
+              <Settings size={12} />
+              <span>Settings</span>
+            </button>
+            <button 
+              className="btn-action" 
+              onClick={() => setShowConnectionPanel(false)}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '4px 8px' }}
+              title="Hide Connection Panel"
+            >
+              <PanelLeft size={12} />
+              <span>Hide Panel</span>
+            </button>
+          </div>
+          {isConnected && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              padding: '8px 12px',
+              borderTop: '1px solid var(--border-color)',
+              background: 'var(--bg-surface-hover)',
+              flexShrink: 0
+            }}>
+              <button 
+                className="btn-action" 
+                onClick={() => setIsUploadModalOpen(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '5px 10px' }}
+                title="Import CSV / Excel / Parquet File"
+              >
+                <Upload size={12} />
+                <span>Import</span>
+              </button>
+              <button 
+                className="btn-action" 
+                onClick={() => setShowFullscreenErd(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '5px 10px' }}
+                title="Show ERD Diagram"
+              >
+                <GitFork size={12} />
+                <span>ERD</span>
+              </button>
+              <button 
+                className="btn-action" 
+                onClick={fetchSchema}
+                disabled={schemaLoading}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '5px 10px' }}
+                title="Refresh Database Schema"
+              >
+                {schemaLoading ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+                <span>Refresh</span>
+              </button>
+              <button 
+                className="btn-action" 
+                onClick={() => connectionPanelRef.current?.openPrivileges()}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-xs)', padding: '5px 10px' }}
+                title="View Credentials & Permissions"
+              >
+                <Shield size={12} />
+                <span>Credentials</span>
+              </button>
+            </div>
+          )}
         </aside>
 
-        <main 
-          className="notebook-main"
-        >
-          <Notebook 
-            cells={cells} 
-            setCells={setCells} 
-            updateCell={updateCell}
-            isConnected={isConnected}
-            saveHistorySnapshot={saveHistorySnapshot}
-            onPreviewTable={handlePreviewTable}
-            executeCell={executeCell}
-            activeCellId={activeCellId}
-            setActiveCellId={setActiveCellId}
-            savedConnections={savedConnections}
-            onShowHistory={(cellId) => {
-              setHistoryCellFilter(cellId);
-              setIsHistoryOpen(true);
+        {/* Resize Handle */}
+        {showConnectionPanel && (
+          <div
+            className="panel-resize-handle"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              panelResizing.current = true;
+              const startX = e.clientX;
+              const startW = panelWidth;
+              const onMove = (ev: MouseEvent) => {
+                if (!panelResizing.current) return;
+                const newW = Math.max(220, Math.min(600, startW + (ev.clientX - startX)));
+                setPanelWidth(newW);
+              };
+              const onUp = () => {
+                panelResizing.current = false;
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+              };
+              document.addEventListener('mousemove', onMove);
+              document.addEventListener('mouseup', onUp);
+              document.body.style.cursor = 'col-resize';
+              document.body.style.userSelect = 'none';
             }}
           />
+        )}
+
+        <main 
+          className={`notebook-main ${ideMode ? 'ide-active' : ''}`}
+        >
+          {/* Main Content Area */}
+          <div className="main-content" style={{ display: ideMode ? 'none' : 'block' }}>
+            <Notebook
+              cells={cells}
+              setCells={setCells}
+              updateCell={updateCell}
+              isConnected={isConnected}
+              saveHistorySnapshot={saveHistorySnapshot}
+              onPreviewTable={handlePreviewTable}
+              executeCell={executeCell}
+              activeCellId={activeCellId}
+              setActiveCellId={setActiveCellId}
+              savedConnections={savedConnections}
+              onShowHistory={(cellId) => {
+                setHistoryCellFilter(cellId);
+                setIsHistoryOpen(true);
+              }}
+              onToggleIdeMode={(cellId) => {
+                setIdeMode(true);
+                setIdeActiveCellId(cellId);
+              }}
+            />
+          </div>
+
+          {/* IDE Mode Content Area */}
+          {ideMode && (
+            <div className="main-content ide-main-content">
+              <IdeView
+                cells={cells}
+                setCells={setCells}
+                updateCell={updateCell}
+                isConnected={isConnected}
+                saveHistorySnapshot={saveHistorySnapshot}
+                executeCell={executeCell}
+                ideActiveCellId={ideActiveCellId}
+                setIdeActiveCellId={setIdeActiveCellId}
+                onClose={() => setIdeMode(false)}
+                savedConnections={savedConnections}
+                onPreviewTable={handlePreviewTable}
+              />
+            </div>
+          )}
         </main>
       </div>
       
-      <NavigatorPanel 
-        cells={cells} 
-        activeCellId={activeCellId}
-        setActiveCellId={setActiveCellId}
-      />
+      {!ideMode && (
+        <NavigatorPanel 
+          cells={cells} 
+          activeCellId={activeCellId}
+          setActiveCellId={setActiveCellId}
+        />
+      )}
 
       {previewTable && (
         <TablePreviewModal
@@ -844,6 +989,16 @@ function App() {
                   )}
                 </span>
               </div>
+              <div className="shortcuts-row">
+                <span className="shortcuts-action">Search Notebook</span>
+                <span className="shortcuts-keys">
+                  {isMac ? (
+                    <><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></>
+                  ) : (
+                    <><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></>
+                  )}
+                </span>
+              </div>
             </div>
 
             <div className="shortcuts-section">
@@ -970,7 +1125,42 @@ function App() {
           toast.success(`Cell created with query for "${importedSchema}"."${importedTable}"`);
         }}
       />
+
+      {/* Panel Settings Modal */}
+      <Modal
+        id="panel-settings-modal"
+        title="Panel Settings"
+        isOpen={isPanelSettingsOpen}
+        onClose={() => setIsPanelSettingsOpen(false)}
+        size="sm"
+      >
+        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)' }}>Schema Display</div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'var(--text-sm)', color: 'var(--text-main)', cursor: 'pointer', userSelect: 'none' }}>
+            <input 
+              type="checkbox" 
+              checked={showDetails} 
+              onChange={(e) => setShowDetails(e.target.checked)} 
+              style={{ cursor: 'pointer', accentColor: 'var(--primary)', width: '16px', height: '16px' }} 
+            />
+            <div>
+              <div style={{ fontWeight: 500 }}>Show sizes &amp; counts</div>
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: '2px' }}>Display table row counts and sizes in the schema tree</div>
+            </div>
+          </label>
+        </div>
+      </Modal>
+
+      <SearchBar
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        cells={ideMode ? cells.filter(c => c.id === ideActiveCellId) : cells}
+        setActiveCellId={setActiveCellId}
+        onQueryChange={setSearchQuery}
+        onActiveMatchChange={setActiveSearchMatch}
+      />
     </div>
+    </SearchProvider>
   );
 }
 

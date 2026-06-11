@@ -1,0 +1,486 @@
+/* IDE Mode Styling */
+
+.ide-main-content {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-app);
+}
+
+.ide-view-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+/* Tabs Header */
+.ide-tabs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-color);
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.ide-tabs-list {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none; /* Firefox */
+}
+.ide-tabs-list::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+.ide-tab {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  height: 100%;
+  min-width: 120px;
+  max-width: 250px;
+  border-right: 1px solid var(--border-color);
+  background-color: var(--bg-sidebar);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s;
+  position: relative;
+}
+
+.ide-tab:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.ide-tab.active {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  border-top: 2px solid var(--primary);
+}
+
+.ide-tab-icon {
+  margin-right: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.ide-tab-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.ide-tab-error-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--danger);
+  margin-left: 8px;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ide-tab-spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.ide-tabs-actions {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  height: 100%;
+}
+
+.ide-btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.ide-btn-icon:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-main);
+}
+
+.ide-divider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--border-color);
+  margin: 0 8px;
+}
+
+/* IDE Content Area */
+.ide-content-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  min-height: 0;
+}
+
+.ide-tab-panel {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ide-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+}
+
+.ide-empty-state p {
+  margin-bottom: 16px;
+  font-size: var(--text-md);
+}
+
+.ide-empty-state button {
+  padding: 8px 16px;
+  background-color: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Modifying CellWrapper for IDE Mode */
+.ide-mode-cell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  background-color: var(--bg-app) !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.ide-mode-cell .cell-header {
+  padding: 8px 16px !important;
+  background-color: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  border-top: none !important;
+  flex-shrink: 0;
+}
+
+.ide-mode-cell .cell-toolbar {
+  position: static !important;
+  opacity: 1 !important;
+  margin-left: auto;
+}
+
+.ide-mode-cell .cell-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 !important;
+  min-height: 0;
+}
+
+.ide-mode-cell .sql-cell-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ide-mode-cell .sql-editor {
+  flex: none;
+  min-height: 100px;
+  overflow: hidden;
+  border-radius: 0;
+  border: none;
+  border-bottom: 2px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+}
+
+.ide-mode-cell .sql-editor textarea {
+  min-height: 100%;
+}
+
+.ide-mode-cell .table-container {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+  margin: 0;
+}
+
+/* Notebook Main override in IDE Mode */
+.notebook-main.ide-active {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+}
+
+/* DBeaver Top Toolbar */
+.ide-editor-top-bar {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background-color: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 12px;
+  font-size: var(--text-xs);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ide-divider-vertical {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border-color);
+  margin: 0 12px;
+  flex-shrink: 0;
+}
+
+/* Top Bar Connection Dropdown */
+.ide-conn-selector {
+  position: relative;
+}
+
+.ide-conn-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-subtle);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ide-conn-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-main);
+  border-color: var(--text-muted);
+}
+
+.ide-conn-btn-override {
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border-color));
+  color: var(--primary);
+}
+
+.ide-conn-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1000;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  box-shadow: var(--shadow-md);
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.ide-conn-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.ide-conn-dropdown-item:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-main);
+}
+
+.ide-conn-dropdown-item.active {
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-surface));
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Role sub-items in IDE connection dropdown */
+.ide-conn-dropdown-role {
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--text-subtle) !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+.ide-conn-dropdown-role:hover {
+  background: color-mix(in srgb, var(--primary) 6%, transparent) !important;
+  color: var(--text-main) !important;
+}
+
+.ide-conn-dropdown-role.active {
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-surface)) !important;
+  color: var(--primary) !important;
+  font-weight: 500 !important;
+}
+
+/* Top Bar Status Indicator */
+.ide-status-indicator {
+  display: flex;
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.ide-status-running,
+.ide-status-success,
+.ide-status-error,
+.ide-status-ready {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ide-status-running {
+  color: var(--primary);
+}
+
+.ide-status-success {
+  color: var(--success);
+}
+
+.ide-status-error {
+  color: var(--danger);
+  max-width: 400px;
+}
+
+.ide-status-error-msg {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ide-status-dot-ready {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* DBeaver Left Action Toolbar */
+.ide-editor-left-toolbar {
+  display: flex;
+  flex-direction: column;
+  width: 34px;
+  background-color: var(--bg-sidebar);
+  border-right: 1px solid var(--border-color);
+  padding: 6px 0;
+  gap: 4px;
+  align-items: center;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ide-toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: var(--border-radius-sm);
+  transition: all 0.15s ease;
+}
+
+.ide-toolbar-btn.disabled,
+.ide-toolbar-btn:disabled {
+  opacity: 0.3 !important;
+  cursor: default !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--text-muted) !important;
+}
+
+/* Button-specific Hover States */
+.ide-btn-run:not(:disabled):hover {
+  color: var(--success);
+  background-color: color-mix(in srgb, var(--success) 10%, transparent);
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+}
+
+.ide-btn-stop:not(:disabled) {
+  color: var(--danger);
+}
+
+.ide-btn-stop:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.ide-btn-prettify:not(:disabled):hover {
+  color: var(--warning);
+  background-color: color-mix(in srgb, var(--warning) 10%, transparent);
+  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+}
+
+.ide-btn-history:not(:disabled):hover {
+  color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.ide-btn-clear:not(:disabled):hover {
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}

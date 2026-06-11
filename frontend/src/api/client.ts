@@ -83,7 +83,7 @@ export interface UploadColumnInfo {
 export interface UploadPreviewResult {
   success: boolean;
   columns?: UploadColumnInfo[];
-  previewRows?: Record<string, any>[];
+  previewRows?: Record<string, unknown>[];
   totalRowCount?: number;
   sheetNames?: string[];
   activeSheet?: string;
@@ -294,42 +294,11 @@ export const apiClient = {
     });
   },
 
-  async executeDuckDb(
-    query: string, 
-    cellName: string, 
-    sortColumn?: string, 
-    sortDirection?: string, 
-    filterExpr?: string, 
-    profile?: boolean,
-    maxRows = 500,
-    profileColumn?: string
-  ): Promise<ExecuteResult> {
-    return withAutoReconnect(async () => {
-      const res = await fetch(`${API_BASE}/execute-duckdb`, {
-        method: 'POST',
-        headers: getHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ query, cellName, maxRows, sortColumn, sortDirection, filterExpr, profile, profileColumn })
-      });
-      const data = await res.json();
-      if (data) {
-        data.query = query;
-        if (!data.error) {
-          if (sortColumn && sortDirection && sortDirection !== 'RESET') {
-            data.currentSort = { column: sortColumn, direction: sortDirection as 'ASC' | 'DESC' };
-          } else {
-            data.currentSort = null;
-          }
-        }
-      }
-      return data;
-    });
-  },
-
-  async cancelQuery(): Promise<{ success: boolean; error?: string }> {
+  async cancelQuery(connectionString?: string): Promise<{ success: boolean; error?: string }> {
     try {
       const res = await fetch(`${API_BASE}/cancel`, {
         method: 'POST',
-        headers: getHeaders({ 'Content-Type': 'application/json' }),
+        headers: getHeadersForConnection(connectionString, { 'Content-Type': 'application/json' }),
       });
       return await res.json();
     } catch (err: unknown) {

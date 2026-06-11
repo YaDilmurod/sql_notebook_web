@@ -2,14 +2,30 @@ import React from 'react';
 import type { CellData } from '../../types';
 import DataTable from '../outputs/DataTable';
 import { apiClient } from '../../api/client';
+import type { SavedConnection } from '../../api/client';
+import { Play, Square, Sparkles, History, Trash2, Database, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+
+const LiveTimer: React.FC<{ startTime: number }> = ({ startTime }) => {
+  const [elapsed, setElapsed] = React.useState(Date.now() - startTime);
+  React.useEffect(() => {
+    const timer = setInterval(() => setElapsed(Date.now() - startTime), 100);
+    return () => clearInterval(timer);
+  }, [startTime]);
+  return (
+    <span style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-block', minWidth: '36px' }}>
+      {(elapsed / 1000).toFixed(1)}s
+    </span>
+  );
+};
 import { formatElapsed } from '../ui-utils';
 import FkPreviewModal from '../outputs/FkPreviewModal';
 import { getCaretCoordinates } from './caretHelper';
 import AutocompleteDropdown from './AutocompleteDropdown';
 import type { Suggestion } from './AutocompleteDropdown';
 import { getSqlFunctions } from '../sql-functions';
-import { highlightSql } from './sqlHighlighter';
+import { highlightSql, highlightSqlWithSearch } from './sqlHighlighter';
 import { parseSqlAliases, isExpectingTable, formatErrorText } from './sqlParser';
+import { useSearchContext } from '../../context/SearchContext';
 
 interface SqlCellProps {
   cell: CellData;
@@ -19,10 +35,201 @@ interface SqlCellProps {
   isConnected?: boolean;
   onPreviewTable?: (tableName: string) => void;
   isActive?: boolean;
+  isIdeMode?: boolean;
+  savedConnections?: SavedConnection[];
+  onShowHistory?: (cellId: string) => void;
+  prettifySql?: () => void;
 }
 
-const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTable, isActive }) => {
+const SqlCell: React.FC<SqlCellProps> = ({ 
+  cell, updateCell, runSql, onPreviewTable, isActive, isIdeMode,
+  savedConnections = [], onShowHistory, prettifySql
+}) => {
   const [fkPreview, setFkPreview] = React.useState<{ schema: string, table: string, column: string, value: string } | null>(null);
+  const { searchQuery, activeMatch } = useSearchContext();
+  const isCellActiveMatch = activeMatch?.cellId === cell.id;
+  const activeRange = isCellActiveMatch ? { start: activeMatch.matchStart, end: activeMatch.matchEnd } : null;
+
+  const [showConnDropdown, setShowConnDropdown] = React.useState(false);
+  const connDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  // Close connection dropdown on click outside
+  React.useEffect(() => {
+    if (!showConnDropdown) return;
+    const handleClick = (e: MouseEvent) => {
+      if (connDropdownRef.current && !connDropdownRef.current.contains(e.target as Node)) {
+        setShowConnDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showConnDropdown]);
+
+  const isRunning = cell._lastStatus?.type === 'running';
+
+  const clearEditor = () => {
+    if (window.confirm("Are you sure you want to clear the editor?")) {
+      updateCell(cell.id, c => ({ ...c, content: '' }));
+      if (textareaRef.current) {
+        textareaRef.current.value = '';
+        textareaRef.current.focus();
+      }
+    }
+  };
+
+  const renderIdeTopBar = () => {
+    if (!isIdeMode) return null;
+    
+    const status = cell._lastStatus;
+    const rowsCount = cell._outputData?.rows?.length;
+    
+    return (
+      <div className="ide-editor-top-bar">
+        <div className="ide-conn-selector" ref={connDropdownRef}>
+          <button
+            className={`ide-conn-btn ${cell.connectionOverride ? 'ide-conn-btn-override' : ''}`}
+            onClick={() => setShowConnDropdown(!showConnDropdown)}
+            title={cell.connectionOverride 
+              ? `Connection Override: ${cell.connectionOverride.connectionName}${cell.connectionOverride.roleName ? ` (${cell.connectionOverride.roleName})` : ''}`
+              : 'Using notebook default connection'}
+          >
+            <Database size={13} />
+            <span>
+              {cell.connectionOverride 
+                ? (cell.connectionOverride.roleName 
+                    ? `${cell.connectionOverride.connectionName} · ${cell.connectionOverride.roleName}`
+                    : cell.connectionOverride.connectionName)
+                : 'Default Connection'}
+            </span>
+          </button>
+          {showConnDropdown && (
+            <div className="ide-conn-dropdown">
+              <button
+                className={`ide-conn-dropdown-item ${!cell.connectionOverride ? 'active' : ''}`}
+                onClick={() => {
+                  updateCell(cell.id, c => {
+                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                    const { connectionOverride: _, ...rest } = c;
+                    return rest as CellData;
+                  });
+                  setShowConnDropdown(false);
+                }}
+              >
+                <Database size={12} />
+                <span>Default Connection</span>
+              </button>
+              {savedConnections.map(conn => {
+                let roles: { id: string; roleName: string; username: string; password?: string }[] = [];
+                try {
+                  if (conn.credentials) roles = JSON.parse(conn.credentials);
+                } catch { /* ignore */ }
+                const isThisConn = cell.connectionOverride?.connectionId === conn.id;
+                return (
+                  <React.Fragment key={conn.id}>
+                    <button
+                      className={`ide-conn-dropdown-item ${isThisConn && !cell.connectionOverride?.roleId ? 'active' : ''}`}
+                      onClick={() => {
+                        updateCell(cell.id, c => ({
+                          ...c,
+                          connectionOverride: {
+                            connectionId: conn.id,
+                            connectionString: conn.connection_string,
+                            connectionName: conn.name
+                          }
+                        }));
+                        setShowConnDropdown(false);
+                      }}
+                    >
+                      <Database size={12} />
+                      <span>{conn.name}</span>
+                      {roles.length > 0 && (
+                        <span style={{ marginLeft: 'auto', fontSize: '9px', color: 'var(--text-muted)', opacity: 0.6 }}>
+                          {roles.length} role{roles.length > 1 ? 's' : ''}
+                        </span>
+                      )}
+                    </button>
+                    {roles.map(role => {
+                      const baseCs = conn.connection_string;
+                      const m = baseCs.match(/postgres(?:ql)?:\/\/([^:]+)(?::([^@]*))?@([^:]+)(?::(\d+))?\/(.+)/);
+                      let roleConnStr = baseCs;
+                      if (m) {
+                        const host = m[3] || 'localhost';
+                        const port = m[4] || '5432';
+                        const database = m[5] || 'postgres';
+                        roleConnStr = `postgres://${role.username}${role.password ? ':' + role.password : ''}@${host}:${port}/${database}`;
+                      }
+                      return (
+                        <button
+                          key={role.id}
+                          className={`ide-conn-dropdown-item ide-conn-dropdown-role ${isThisConn && cell.connectionOverride?.roleId === role.id ? 'active' : ''}`}
+                          onClick={() => {
+                            updateCell(cell.id, c => ({
+                              ...c,
+                              connectionOverride: {
+                                connectionId: conn.id,
+                                connectionString: roleConnStr,
+                                connectionName: conn.name,
+                                roleId: role.id,
+                                roleName: role.roleName
+                              }
+                            }));
+                            setShowConnDropdown(false);
+                          }}
+                          style={{ paddingLeft: '28px' }}
+                        >
+                          <span style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: 600, marginRight: '4px' }}>↳</span>
+                          <span>{role.roleName}</span>
+                          <span style={{ marginLeft: 'auto', fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            {role.username}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="ide-divider-vertical" />
+
+        <div className="ide-status-indicator">
+          {isRunning && (
+            <div className="ide-status-running">
+              <Loader2 size={13} className="spin" />
+              <span>Running...</span>
+              {status?.startTime && (
+                <LiveTimer startTime={status.startTime} />
+              )}
+            </div>
+          )}
+          {!isRunning && status?.type === 'success' && (
+            <div className="ide-status-success">
+              <CheckCircle2 size={13} className="text-success" />
+              <span>
+                Success
+                {rowsCount !== undefined && ` (${rowsCount} rows)`}
+                {cell._outputData?.elapsedMs !== undefined && ` in ${formatElapsed(cell._outputData.elapsedMs)}`}
+              </span>
+            </div>
+          )}
+          {!isRunning && status?.type === 'error' && (
+            <div className="ide-status-error" title={status.text}>
+              <AlertCircle size={13} className="text-danger" />
+              <span className="ide-status-error-msg">{status.text || 'Query Execution Failed'}</span>
+            </div>
+          )}
+          {!status && (
+            <div className="ide-status-ready">
+              <span className="ide-status-dot-ready" />
+              <span>Ready</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   // Autocomplete State
   const [showAutocomplete, setShowAutocomplete] = React.useState(false);
@@ -67,10 +274,18 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
         return;
       }
 
+      if (textareaRef.current.value === (cell.content || '')) {
+        return;
+      }
+
       const start = textareaRef.current.selectionStart;
       const end = textareaRef.current.selectionEnd;
+      const scrollTop = textareaRef.current.scrollTop;
+      const scrollLeft = textareaRef.current.scrollLeft;
       textareaRef.current.value = cell.content || '';
       textareaRef.current.setSelectionRange(start, end);
+      textareaRef.current.scrollTop = scrollTop;
+      textareaRef.current.scrollLeft = scrollLeft;
       setLineCount((cell.content || '').split('\n').length || 1);
       localValuesRef.current.clear();
     }
@@ -147,7 +362,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
       let matched: Suggestion[];
 
       if (isCast) {
-        const sqlTypes: Suggestion[] = getSqlFunctions('postgresql')
+        const sqlTypes: Suggestion[] = getSqlFunctions()
           .filter(f => f.category === 'Data Types')
           .map(f => ({ label: f.name, kind: 'type' }));
         matched = sortSuggestions(sqlTypes.filter(s => matchesSuggestion(s.label, matchWord)), matchWord).slice(0, 50);
@@ -258,7 +473,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
             });
             
             // Add functions/keywords
-            getSqlFunctions('postgresql').forEach(f => {
+            getSqlFunctions().forEach(f => {
               list.push({ label: f.name, kind: 'keyword', description: f.doc });
             });
             const keywords = ['SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'IN', 'IS NULL', 'IS NOT NULL', 'NULL', 'DISTINCT', 'DISTINCT ON', 'WITH', 'UNION', 'ALL'];
@@ -328,7 +543,7 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
     let insertText = suggestion.insertText || suggestion.label;
     
     // For functions, add parens if not present (only if the function definition starts with 'name(')
-    const funcDef = getSqlFunctions('postgresql').find(f => f.name === suggestion.label);
+    const funcDef = getSqlFunctions().find(f => f.name === suggestion.label);
     const needsParens = funcDef && funcDef.insertText.startsWith(funcDef.name + '(');
     if (suggestion.kind === 'keyword' && needsParens) {
        insertText += '()';
@@ -590,10 +805,22 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
   const hasOutput = !!cell._outputData;
 
   return (
-    <div>
+    <div className={`sql-cell-container ${isIdeMode ? 'ide-mode-sql-cell' : ''}`} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' }}>
       <div 
         className={`sql-editor ${hasOutput ? 'has-output' : 'no-output'}`}
-        style={{ 
+        style={isIdeMode ? {
+          height: hasOutput ? '450px' : '100%',
+          minHeight: '80px',
+          resize: hasOutput ? 'vertical' : 'none',
+          overflow: 'hidden',
+          borderBottom: hasOutput ? '2px solid var(--border-color)' : 'none',
+          borderRadius: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          flexShrink: 0,
+          position: 'relative',
+          backgroundColor: 'var(--bg-app)'
+        } : {
           height: `${contentHeight}px`,
           borderBottom: hasOutput ? '1px solid var(--border-color)' : 'none', 
           borderBottomLeftRadius: hasOutput ? '0' : 'var(--border-radius-md)',
@@ -603,153 +830,231 @@ const SqlCell: React.FC<SqlCellProps> = ({ cell, updateCell, runSql, onPreviewTa
           backgroundColor: 'var(--bg-app)' 
         }}
       >
-        <div 
-          ref={lineNumbersRef}
-          style={{
-            padding: '12px 8px',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 'var(--text-base)',
-            lineHeight: '1.5',
-            color: 'var(--text-muted)',
-            backgroundColor: 'var(--bg-app)',
-            borderRight: '1px solid var(--border-color)',
-            textAlign: 'right',
-            userSelect: 'none',
-            overflow: 'hidden',
-            width: '40px',
-            flexShrink: 0,
-            borderBottomLeftRadius: hasOutput ? '0' : 'var(--border-radius-md)'
-          }}
-        >
-          {Array.from({ length: lineCount }).map((_, i) => (
-            <div key={i}>{i + 1}</div>
-          ))}
-        </div>
-        <div style={{ flex: 1, position: 'relative' }}>
-          <pre
-            ref={highlightRef}
-            aria-hidden="true"
+        {isIdeMode && renderIdeTopBar()}
+
+        <div className="sql-editor-workspace" style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
+          {isIdeMode && (
+            <div className="ide-editor-left-toolbar">
+              <button 
+                className={`ide-toolbar-btn ide-btn-run ${isRunning ? 'disabled' : ''}`}
+                onClick={runSql} 
+                disabled={isRunning} 
+                title="Execute Query (Cmd+Enter)"
+              >
+                <Play size={14} fill="currentColor" />
+              </button>
+              <button 
+                className={`ide-toolbar-btn ide-btn-stop ${!isRunning ? 'disabled' : ''}`}
+                onClick={async () => {
+                  try {
+                    await apiClient.cancelQuery(cell.connectionOverride?.connectionString);
+                  } catch (err) {
+                    console.error('Failed to cancel query', err);
+                  }
+                }} 
+                disabled={!isRunning} 
+                title="Cancel query execution"
+              >
+                <Square size={13} fill="currentColor" />
+              </button>
+              <button 
+                className={`ide-toolbar-btn ide-btn-prettify ${!cell.content?.trim() ? 'disabled' : ''}`}
+                onClick={prettifySql} 
+                disabled={!cell.content?.trim() || !prettifySql} 
+                title="Prettify SQL Code"
+              >
+                <Sparkles size={13} />
+              </button>
+              <button 
+                className={`ide-toolbar-btn ide-btn-history ${!onShowHistory ? 'disabled' : ''}`}
+                onClick={() => onShowHistory && onShowHistory(cell.id)} 
+                disabled={!onShowHistory}
+                title="Query History"
+              >
+                <History size={13} />
+              </button>
+              <div style={{ flex: 1 }} />
+              <button 
+                className={`ide-toolbar-btn ide-btn-clear ${!cell.content ? 'disabled' : ''}`}
+                onClick={clearEditor} 
+                disabled={!cell.content} 
+                title="Clear Editor Text"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          )}
+
+          <div 
+            ref={lineNumbersRef}
             style={{
-              margin: 0,
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              padding: '12px 16px',
+              padding: '12px 8px',
               fontFamily: 'var(--font-mono)',
               fontSize: 'var(--text-base)',
               lineHeight: '1.5',
-              letterSpacing: 'inherit',
-              wordSpacing: 'inherit',
-              tabSize: 4,
-              MozTabSize: 4,
-              whiteSpace: 'pre',
-              overflowWrap: 'normal',
-              overflowX: 'hidden',
-              overflowY: 'hidden',
-              boxSizing: 'border-box',
-              pointerEvents: 'none',
-              color: 'var(--text-main)',
-              borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--bg-app)',
+              borderRight: '1px solid var(--border-color)',
+              textAlign: 'right',
+              userSelect: 'none',
+              overflow: 'hidden',
+              width: '40px',
+              flexShrink: 0,
+              borderBottomLeftRadius: hasOutput ? '0' : 'var(--border-radius-md)'
             }}
           >
-            {highlightSql(cell.content || '')}
-          </pre>
-          <textarea
-            className="sqlnb-editor-textarea"
-            id={`sqlnb-textarea-${cell.id}`}
-            ref={textareaRef}
-            defaultValue={cell.content}
-            onChange={handleEditorChange}
-            onScroll={handleScroll}
-            onKeyDown={handleKeyDown}
-            onKeyUp={handleKeyUp}
-            onClick={(e) => {
-              handleClick(e);
-              closeAutocomplete();
-            }}
-            onDrop={(e) => {
-              const target = e.currentTarget;
-              requestAnimationFrame(() => {
-                const newValue = target.value;
-                updateCell(cell.id, c => ({ ...c, content: newValue }));
-                localValuesRef.current.add(newValue);
-                setLineCount(newValue.split('\n').length || 1);
-                target.focus();
-              });
-            }}
-            onBlur={() => {
-              // Delay blur to allow autocomplete clicks
-              setTimeout(() => setShowAutocomplete(false), 200);
-            }}
-            spellCheck={false}
-            style={{
-              display: 'block',
-              margin: 0,
-              width: '100%',
-              height: '100%',
-              padding: '12px 16px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 'var(--text-base)',
-              lineHeight: '1.5',
-              letterSpacing: 'inherit',
-              wordSpacing: 'inherit',
-              tabSize: 4,
-              MozTabSize: 4,
-              color: 'transparent',
-              WebkitTextFillColor: 'transparent',
-              caretColor: 'var(--text-main)',
-              backgroundColor: 'transparent',
-              border: 'none',
-              resize: 'none',
-              outline: 'none',
-              whiteSpace: 'pre',
-              overflowWrap: 'normal',
-              overflowX: 'auto',
-              overflowY: 'auto',
-              boxSizing: 'border-box',
-              borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
-            }}
-            placeholder="Enter SQL script here..."
-          />
-          {showAutocomplete && (
-            <AutocompleteDropdown
-              suggestions={suggestions}
-              selectedIndex={selectedIndex}
-              top={coords.top}
-              left={coords.left}
-              onSelect={insertSuggestion}
+            {Array.from({ length: lineCount }).map((_, i) => (
+              <div key={i}>{i + 1}</div>
+            ))}
+          </div>
+          <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+            <pre
+              ref={highlightRef}
+              aria-hidden="true"
+              style={{
+                margin: 0,
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                padding: '12px 16px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 'var(--text-base)',
+                lineHeight: '1.5',
+                letterSpacing: 'inherit',
+                wordSpacing: 'inherit',
+                tabSize: 4,
+                MozTabSize: 4,
+                whiteSpace: 'pre',
+                overflowWrap: 'normal',
+                overflowX: 'hidden',
+                overflowY: 'hidden',
+                boxSizing: 'border-box',
+                pointerEvents: 'none',
+                color: 'var(--text-main)',
+                borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+              }}
+            >
+              {searchQuery && searchQuery.length >= 2
+                ? highlightSqlWithSearch(cell.content || '', searchQuery, activeRange)
+                : highlightSql(cell.content || '')}
+            </pre>
+            <textarea
+              className="sqlnb-editor-textarea"
+              id={`sqlnb-textarea-${cell.id}`}
+              ref={textareaRef}
+              defaultValue={cell.content}
+              onChange={handleEditorChange}
+              onScroll={handleScroll}
+              onKeyDown={handleKeyDown}
+              onKeyUp={handleKeyUp}
+              onClick={(e) => {
+                handleClick(e);
+                closeAutocomplete();
+              }}
+              onDrop={(e) => {
+                const target = e.currentTarget;
+                requestAnimationFrame(() => {
+                  const newValue = target.value;
+                  updateCell(cell.id, c => ({ ...c, content: newValue }));
+                  localValuesRef.current.add(newValue);
+                  setLineCount(newValue.split('\n').length || 1);
+                  target.focus();
+                });
+              }}
+              onBlur={() => {
+                // Delay blur to allow autocomplete clicks
+                setTimeout(() => setShowAutocomplete(false), 200);
+              }}
+              spellCheck={false}
+              style={{
+                display: 'block',
+                margin: 0,
+                width: '100%',
+                height: '100%',
+                padding: '12px 16px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 'var(--text-base)',
+                lineHeight: '1.5',
+                letterSpacing: 'inherit',
+                wordSpacing: 'inherit',
+                tabSize: 4,
+                MozTabSize: 4,
+                color: 'transparent',
+                WebkitTextFillColor: 'transparent',
+                caretColor: 'var(--text-main)',
+                backgroundColor: 'transparent',
+                border: 'none',
+                resize: 'none',
+                outline: 'none',
+                whiteSpace: 'pre',
+                overflowWrap: 'normal',
+                overflowX: 'auto',
+                overflowY: 'auto',
+                boxSizing: 'border-box',
+                borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
+              }}
+              placeholder="Enter SQL script here..."
             />
-          )}
+            {showAutocomplete && (
+              <AutocompleteDropdown
+                suggestions={suggestions}
+                selectedIndex={selectedIndex}
+                top={coords.top}
+                left={coords.left}
+                onSelect={insertSuggestion}
+              />
+            )}
+          </div>
         </div>
       </div>
       
       {cell._outputData && !cell._outputData.error && (
-        <DataTable 
-          idx={(() => {
-            const parsed = parseInt(cell.id);
-            if (!isNaN(parsed)) return parsed;
-            let hash = 0;
-            for (let i = 0; i < cell.id.length; i++) {
-              hash = (hash << 5) - hash + cell.id.charCodeAt(i);
-              hash |= 0;
-            }
-            return Math.abs(hash);
-          })()} 
-          data={cell._outputData} 
-          onSort={handleSort}
-          onFilter={handleFilter}
-          onProfile={handleProfileColumn}
-          onFkClick={handleFkClick}
-          lastStatus={cell._lastStatus}
-        />
+        <div className="table-container" style={isIdeMode 
+          ? { flex: 1, overflow: 'hidden', minHeight: 0, backgroundColor: 'var(--bg-surface)', display: 'flex', flexDirection: 'column' as const } 
+          : { maxHeight: '460px', overflow: 'hidden' }
+        }>
+          <DataTable 
+            idx={(() => {
+              const parsed = parseInt(cell.id);
+              if (!isNaN(parsed)) return parsed;
+              let hash = 0;
+              for (let i = 0; i < cell.id.length; i++) {
+                hash = (hash << 5) - hash + cell.id.charCodeAt(i);
+                hash |= 0;
+              }
+              return Math.abs(hash);
+            })()} 
+            data={cell._outputData} 
+            onSort={handleSort}
+            onFilter={handleFilter}
+            onProfile={handleProfileColumn}
+            onFkClick={handleFkClick}
+            lastStatus={cell._lastStatus}
+          />
+        </div>
       )}
       {cell._outputData && cell._outputData.error && (
         <div 
           onClick={handleErrorContainerClick}
           dangerouslySetInnerHTML={{ __html: formatErrorText(cell._outputData.error) }}
-          style={{ padding: 16, color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-md)', whiteSpace: 'pre-wrap' }}
+          style={isIdeMode ? {
+            flex: 1,
+            overflow: 'auto',
+            padding: 16,
+            color: 'var(--danger)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 'var(--text-md)',
+            whiteSpace: 'pre-wrap',
+            backgroundColor: 'var(--bg-surface)'
+          } : {
+            padding: 16,
+            color: 'var(--danger)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 'var(--text-md)',
+            whiteSpace: 'pre-wrap'
+          }}
         />
       )}
       {fkPreview && (

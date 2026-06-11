@@ -5,7 +5,6 @@ import type { SavedConnection } from '../../api/client';
 import { ChevronDownIcon, MoveDownIcon, MoveUpIcon, DeleteIcon } from '../ui/Icons';
 import InformationCell from './InformationCell';
 import SqlCell from './SqlCell';
-import DuckSqlCell from './DuckSqlCell';
 import ChartCell from './ChartCell';
 import SummaryCell from './SummaryCell';
 
@@ -26,7 +25,7 @@ import { format as formatSql } from 'sql-formatter';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { Edit2, Play, Loader2, Square, History, Database } from 'lucide-react';
+import { Edit2, Play, Loader2, Square, History, Database, Maximize2 } from 'lucide-react';
 import { getQueryAtCursor } from './sqlParser';
 import { apiClient } from '../../api/client';
 
@@ -44,11 +43,13 @@ interface CellWrapperProps {
   setActiveCellId: (id: string | null) => void;
   savedConnections: SavedConnection[];
   onShowHistory?: (cellId: string) => void;
+  isIdeMode?: boolean;
+  onToggleIdeMode?: (cellId: string) => void;
 }
 
 const CellWrapper: React.FC<CellWrapperProps> = ({ 
   cell, idx, cells, setCells, updateCell, isConnected, saveHistorySnapshot, onPreviewTable, executeCell,
-  activeCellId, setActiveCellId, savedConnections, onShowHistory
+  activeCellId, setActiveCellId, savedConnections, onShowHistory, isIdeMode, onToggleIdeMode
 }) => {
 
   const toast = useToast();
@@ -156,7 +157,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   }, [disabled, cell.id, cell.type, updateCell, executeCell, idx, cell.content]);
 
   const prettifySql = React.useCallback(() => {
-    if (cell.type !== 'sql' && cell.type !== 'ducksql') return;
+    if (cell.type !== 'sql') return;
     const currentValue = cell.content || '';
     if (!currentValue.trim()) return;
     try {
@@ -203,19 +204,10 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           onPreviewTable={onPreviewTable}
           runSql={runSql}
           isActive={activeCellId === cell.id}
-        />
-      );
-    }
-    if (cell.type === 'ducksql') {
-      return (
-        <DuckSqlCell 
-          cell={cell} 
-          updateCell={updateCell} 
-          idx={idx} 
-          isConnected={isConnected} 
-          onPreviewTable={onPreviewTable}
-          runSql={runSql}
-          isActive={activeCellId === cell.id}
+          isIdeMode={isIdeMode}
+          savedConnections={savedConnections}
+          onShowHistory={onShowHistory}
+          prettifySql={prettifySql}
         />
       );
     }
@@ -229,76 +221,82 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'flex-start', position: 'relative' }}>
-      <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', zIndex: 10 }}>
-        {!isToolbarVisible && (cell.type === 'sql' || cell.type === 'ducksql' || cell.type === 'chart' || cell.type === 'summary') && (
-          <>
-            <button
-              onClick={async (e) => {
-                e.stopPropagation();
-                if (cell._lastStatus?.type === 'running') {
-                  try {
-                    await apiClient.cancelQuery();
-                  } catch (err) {
-                    console.error('Failed to cancel query', err);
+    <div style={isIdeMode 
+      ? { display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'stretch', position: 'relative', height: '100%', width: '100%', overflow: 'hidden' }
+      : { display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'flex-start', position: 'relative' }
+    }>
+      {!isIdeMode && (
+        <div style={{ width: '32px', flexShrink: 0, position: 'sticky', top: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', zIndex: 10 }}>
+          {!isToolbarVisible && (cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
+            <>
+              <button
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  if (cell._lastStatus?.type === 'running') {
+                    try {
+                      await apiClient.cancelQuery(cell.connectionOverride?.connectionString);
+                    } catch (err) {
+                      console.error('Failed to cancel query', err);
+                    }
+                  } else {
+                    runSql();
                   }
-                } else {
-                  runSql();
-                }
-              }}
-              title={cell._lastStatus?.type === 'running' ? "Stop Query" : ((cell.type === 'sql' || cell.type === 'ducksql') ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                color: cell._lastStatus?.type === 'running' 
-                  ? (isLeftRunHovered ? 'var(--danger)' : 'var(--text-muted)')
-                  : 'var(--primary)',
-                cursor: 'pointer',
-                padding: '6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 'var(--border-radius-sm)',
-                transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
-                boxShadow: '0 2px 4px color-mix(in srgb, var(--bg-app) 10%, transparent)'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)';
-                e.currentTarget.style.borderColor = cell._lastStatus?.type === 'running' ? 'var(--danger)' : 'var(--primary)';
-                setIsLeftRunHovered(true);
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
-                e.currentTarget.style.borderColor = 'var(--border-color)';
-                setIsLeftRunHovered(false);
-              }}
-            >
-              {cell._lastStatus?.type === 'running' ? (
-                isLeftRunHovered ? <Square size={16} fill="currentColor" /> : <Loader2 size={16} className="spin" />
-              ) : (
-                <Play size={16} fill="currentColor" />
+                }}
+                title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")}
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  color: cell._lastStatus?.type === 'running' 
+                    ? (isLeftRunHovered ? 'var(--danger)' : 'var(--text-muted)')
+                    : 'var(--primary)',
+                  cursor: 'pointer',
+                  padding: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 'var(--border-radius-sm)',
+                  transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                  boxShadow: '0 2px 4px color-mix(in srgb, var(--bg-app) 10%, transparent)'
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)';
+                  e.currentTarget.style.borderColor = cell._lastStatus?.type === 'running' ? 'var(--danger)' : 'var(--primary)';
+                  setIsLeftRunHovered(true);
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                  e.currentTarget.style.borderColor = 'var(--border-color)';
+                  setIsLeftRunHovered(false);
+                }}
+              >
+                {cell._lastStatus?.type === 'running' ? (
+                  isLeftRunHovered ? <Square size={16} fill="currentColor" /> : <Loader2 size={16} className="spin" />
+                ) : (
+                  <Play size={16} fill="currentColor" />
+                )}
+              </button>
+              {cell._lastStatus?.type === 'running' && cell._lastStatus.startTime && (
+                <span style={{ 
+                  fontSize: 'var(--text-xs)', 
+                  color: 'var(--text-muted)', 
+                  fontFamily: 'var(--font-mono)',
+                  whiteSpace: 'nowrap',
+                  marginTop: '-2px'
+                }}>
+                  <LiveTimer startTime={cell._lastStatus.startTime} text="" />
+                </span>
               )}
-            </button>
-            {cell._lastStatus?.type === 'running' && cell._lastStatus.startTime && (
-              <span style={{ 
-                fontSize: 'var(--text-xs)', 
-                color: 'var(--text-muted)', 
-                fontFamily: 'var(--font-mono)',
-                whiteSpace: 'nowrap',
-                marginTop: '-2px'
-              }}>
-                <LiveTimer startTime={cell._lastStatus.startTime} text="" />
-              </span>
-            )}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
       <div 
         id={cell.id} 
-        className={`cell ${cell._collapsed ? 'collapsed' : ''} ${activeCellId === cell.id ? 'active' : ''}`}
+        className={`cell ${cell._collapsed && !isIdeMode ? 'collapsed' : ''} ${activeCellId === cell.id ? 'active' : ''} ${isIdeMode ? 'ide-mode-cell' : ''}`}
         onClick={() => setActiveCellId(cell.id)}
-        style={{ flex: 1, minWidth: 0 }}
+        style={isIdeMode ? { flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', border: 'none', borderRadius: 0, margin: 0, boxShadow: 'none' } : { flex: 1, minWidth: 0 }}
       >
+        {!isIdeMode && (
         <div className="cell-toolbar" ref={toolbarRef}>
         {!isSystemCell && (
           <button 
@@ -315,7 +313,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         </div>
         
         {/* Interactive Cell Name Display (matches project name style) */}
-        {(cell.type === 'sql' || cell.type === 'ducksql') && (
+        {cell.type === 'sql' && (
           <div 
             onClick={() => {
               setTempName(cell.name || `table_${idx}`);
@@ -336,10 +334,18 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
             <button
               className={`cell-conn-btn ${cell.connectionOverride ? 'cell-conn-btn-override' : ''}`}
               onClick={() => setShowConnDropdown(!showConnDropdown)}
-              title={cell.connectionOverride ? `Using: ${cell.connectionOverride.connectionName}` : 'Using default connection'}
+              title={cell.connectionOverride 
+                ? `Using: ${cell.connectionOverride.connectionName}${cell.connectionOverride.roleName ? ` (${cell.connectionOverride.roleName})` : ''}`
+                : 'Using default connection'}
             >
               <Database size={12} />
-              <span>{cell.connectionOverride ? cell.connectionOverride.connectionName : 'Default'}</span>
+              <span>
+                {cell.connectionOverride 
+                  ? (cell.connectionOverride.roleName 
+                      ? `${cell.connectionOverride.connectionName} · ${cell.connectionOverride.roleName}`
+                      : cell.connectionOverride.connectionName)
+                  : 'Default'}
+              </span>
             </button>
             {showConnDropdown && (
               <div className="cell-conn-dropdown">
@@ -347,6 +353,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
                   className={`cell-conn-dropdown-item ${!cell.connectionOverride ? 'active' : ''}`}
                   onClick={() => {
                     updateCell(cell.id, c => {
+                      // eslint-disable-next-line @typescript-eslint/no-unused-vars
                       const { connectionOverride: _, ...rest } = c;
                       return rest as CellData;
                     });
@@ -356,40 +363,91 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
                   <Database size={12} />
                   <span>Default (main panel)</span>
                 </button>
-                {savedConnections.map(conn => (
-                  <button
-                    key={conn.id}
-                    className={`cell-conn-dropdown-item ${cell.connectionOverride?.connectionId === conn.id ? 'active' : ''}`}
-                    onClick={() => {
-                      updateCell(cell.id, c => ({
-                        ...c,
-                        connectionOverride: {
-                          connectionId: conn.id,
-                          connectionString: conn.connection_string,
-                          connectionName: conn.name
+                {savedConnections.map(conn => {
+                  let roles: { id: string; roleName: string; username: string; password?: string }[] = [];
+                  try {
+                    if (conn.credentials) roles = JSON.parse(conn.credentials);
+                  } catch { /* ignore */ }
+                  const isThisConn = cell.connectionOverride?.connectionId === conn.id;
+                  return (
+                    <React.Fragment key={conn.id}>
+                      <button
+                        className={`cell-conn-dropdown-item ${isThisConn && !cell.connectionOverride?.roleId ? 'active' : ''}`}
+                        onClick={() => {
+                          updateCell(cell.id, c => ({
+                            ...c,
+                            connectionOverride: {
+                              connectionId: conn.id,
+                              connectionString: conn.connection_string,
+                              connectionName: conn.name
+                            }
+                          }));
+                          setShowConnDropdown(false);
+                        }}
+                      >
+                        <Database size={12} />
+                        <span>{conn.name}</span>
+                        {roles.length > 0 && (
+                          <span style={{ marginLeft: 'auto', fontSize: '9px', color: 'var(--text-muted)', opacity: 0.6 }}>
+                            {roles.length} role{roles.length > 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </button>
+                      {roles.map(role => {
+                        // Build connection string with this role's credentials
+                        const baseCs = conn.connection_string;
+                        const m = baseCs.match(/postgres(?:ql)?:\/\/([^:]+)(?::([^@]*))?@([^:]+)(?::(\d+))?\/(.+)/);
+                        let roleConnStr = baseCs;
+                        if (m) {
+                          const host = m[3] || 'localhost';
+                          const port = m[4] || '5432';
+                          const database = m[5] || 'postgres';
+                          roleConnStr = `postgres://${role.username}${role.password ? ':' + role.password : ''}@${host}:${port}/${database}`;
                         }
-                      }));
-                      setShowConnDropdown(false);
-                    }}
-                  >
-                    <Database size={12} />
-                    <span>{conn.name}</span>
-                  </button>
-                ))}
+                        return (
+                          <button
+                            key={role.id}
+                            className={`cell-conn-dropdown-item cell-conn-dropdown-role ${isThisConn && cell.connectionOverride?.roleId === role.id ? 'active' : ''}`}
+                            onClick={() => {
+                              updateCell(cell.id, c => ({
+                                ...c,
+                                connectionOverride: {
+                                  connectionId: conn.id,
+                                  connectionString: roleConnStr,
+                                  connectionName: conn.name,
+                                  roleId: role.id,
+                                  roleName: role.roleName
+                                }
+                              }));
+                              setShowConnDropdown(false);
+                            }}
+                            style={{ paddingLeft: '28px' }}
+                          >
+                            <span style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: 600, marginRight: '4px' }}>↳</span>
+                            <span>{role.roleName}</span>
+                            <span style={{ marginLeft: 'auto', fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                              {role.username}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
         {/* Run Button (placed after initial buttons on the left to avoid toast overlap) */}
-        {(cell.type === 'sql' || cell.type === 'ducksql' || cell.type === 'chart' || cell.type === 'summary') && (
+        {(cell.type === 'sql' || cell.type === 'chart' || cell.type === 'summary') && (
           <div style={{ display: 'flex', alignItems: 'center', marginLeft: '12px' }}>
             <button 
               className="btn-action btn-run-cell" 
               onClick={async () => {
                 if (cell._lastStatus?.type === 'running') {
                   try {
-                    await apiClient.cancelQuery();
+                    await apiClient.cancelQuery(cell.connectionOverride?.connectionString);
                   } catch (e) {
                     console.error('Failed to cancel query', e);
                   }
@@ -399,7 +457,7 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
               }}
               onMouseEnter={() => setIsRunHovered(true)}
               onMouseLeave={() => setIsRunHovered(false)}
-              title={cell._lastStatus?.type === 'running' ? "Stop Query" : ((cell.type === 'sql' || cell.type === 'ducksql') ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
+              title={cell._lastStatus?.type === 'running' ? "Stop Query" : (cell.type === 'sql' ? "Run (Cmd+Enter)" : "Run source SQL to refresh data")} 
               style={{ 
                 color: cell._lastStatus?.type === 'running' 
                   ? (isRunHovered ? 'var(--danger)' : 'var(--text-muted)')
@@ -445,13 +503,19 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
         <div className="cell-actions">
           {/* Cell specific actions go here (Run, Refresh, etc) */}
 
-          {(cell.type === 'sql' || cell.type === 'ducksql') && onShowHistory && (
+          {cell.type === 'sql' && onToggleIdeMode && (
+            <button className="btn-action" onClick={() => onToggleIdeMode(cell.id)} title="Expand to IDE Mode">
+              <Maximize2 size={14} /> Expand
+            </button>
+          )}
+
+          {cell.type === 'sql' && onShowHistory && (
             <button className="btn-action" onClick={() => onShowHistory(cell.id)} title="View run history for this cell" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <History size={14} /> History
             </button>
           )}
 
-          {(cell.type === 'sql' || cell.type === 'ducksql') && (
+          {cell.type === 'sql' && (
             <button className="btn-action" onClick={prettifySql} title="Format SQL (Prettify)">Prettify</button>
           )}
           
@@ -474,8 +538,9 @@ const CellWrapper: React.FC<CellWrapperProps> = ({
           )}
         </div>
       </div>
+      )}
       
-      {!cell._collapsed && (
+      {(!cell._collapsed || isIdeMode) && (
         <div className="cell-content">
           {renderContent()}
         </div>

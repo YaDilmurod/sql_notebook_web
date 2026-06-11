@@ -2,7 +2,6 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { PostgresDriver } from './drivers/postgres';
-import { DuckDbDriver } from './drivers/duckdb';
 import { IDatabaseDriver } from './drivers/types';
 import { buildAggregationQuery } from './engines/chart-engine';
 import { buildSummaryQuery } from './engines/summary-engine';
@@ -85,7 +84,6 @@ app.delete('/projects/:id', (c) => {
 
 // Connection Pool Map keyed by connection string
 const driverPool = new Map<string, IDatabaseDriver>();
-let globalDuckDbDriver = new DuckDbDriver();
 
 async function getDriver(c: any): Promise<IDatabaseDriver> {
   const connStr = c.req.header('x-connection-string');
@@ -561,54 +559,16 @@ app.get('/api/fs/suggest', async (c) => {
   }
 });
 
-app.post('/execute-duckdb', async (c) => {
-  const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr } = await c.req.json();
-  const start = performance.now();
-  try {
-    const cleanQuery = cleanTrailingSemicolons(query);
-    const withoutComments = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
-    const isSelect = /^(SELECT|WITH|VALUES|TABLE|\()/i.test(withoutComments);
-    
-    let finalQuery = cleanQuery;
-    if (isSelect && (sortColumn || filterExpr)) {
-      let wrapper = `SELECT * FROM (\n${cleanQuery}\n) AS _sqlnb_wrapped`;
-      if (filterExpr) {
-        wrapper += `\nWHERE ${filterExpr}`;
-      }
-      if (sortColumn) {
-        const safeSortCol = sortColumn.replace(/"/g, '""');
-        const safeSortDir = String(sortDirection).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
-        wrapper += `\nORDER BY "${safeSortCol}" ${safeSortDir} NULLS LAST`;
-      }
-      finalQuery = wrapper;
-    }
-
-    
-    const result = isSelect 
-      ? await globalDuckDbDriver.executeSelect(finalQuery, maxRows)
-      : await globalDuckDbDriver.executeStatement(finalQuery);
-    
-      
-
-
-    return c.json({
-      rows: result.rows || [],
-      fields: result.fields || [],
-      rowCount: result.rowCount ?? 0,
-      command: result.command || 'QUERY',
-      elapsedMs: performance.now() - start,
-      hasMore: result.hasMore || false,
-      maxRows,
-    });
-  } catch (err: any) {
-    
-    return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start, query });
-  }
-});
 
 app.post('/cancel', async (c) => {
   try {
-    const { pid } = await c.req.json();
+    let pid: number | undefined;
+    try {
+      const body = await c.req.json();
+      pid = body?.pid;
+    } catch {
+      // Body is empty or not JSON
+    }
     const driver = await getDriver(c);
     await driver.cancelQuery(pid);
     return c.json({ success: true });

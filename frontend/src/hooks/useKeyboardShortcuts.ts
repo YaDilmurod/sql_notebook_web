@@ -11,6 +11,7 @@ interface UseKeyboardShortcutsProps {
   runAllSql: () => Promise<void> | void;
   setIsWikiOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setIsShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   undo: () => void;
   redo: () => void;
 }
@@ -25,6 +26,7 @@ export function useKeyboardShortcuts({
   runAllSql,
   setIsWikiOpen,
   setIsShortcutsOpen,
+  setIsSearchOpen,
   undo,
   redo
 }: UseKeyboardShortcutsProps) {
@@ -36,6 +38,7 @@ export function useKeyboardShortcuts({
     runAllSql,
     setIsWikiOpen,
     setIsShortcutsOpen,
+    setIsSearchOpen,
     undo,
     redo,
     cells,
@@ -51,6 +54,7 @@ export function useKeyboardShortcuts({
       runAllSql,
       setIsWikiOpen,
       setIsShortcutsOpen,
+      setIsSearchOpen,
       undo,
       redo,
       cells,
@@ -89,6 +93,13 @@ export function useKeyboardShortcuts({
       if (isCmdOrCtrl && !e.shiftKey && !e.altKey && key === 's') {
         e.preventDefault();
         shortcutsRef.current.handleSaveProject();
+        return;
+      }
+
+      // Search Notebook: Cmd+Shift+F (works even in inputs)
+      if (isCmdOrCtrl && e.shiftKey && key === 'f') {
+        e.preventDefault();
+        shortcutsRef.current.setIsSearchOpen(prev => !prev);
         return;
       }
 

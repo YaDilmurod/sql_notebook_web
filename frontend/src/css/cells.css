@@ -658,3 +658,20 @@ button[disabled] {
   color: var(--primary);
 }
 
+/* Role sub-items in connection dropdown */
+.cell-conn-dropdown-role {
+  font-size: var(--text-xs) !important;
+  font-weight: 400 !important;
+  color: var(--text-subtle) !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+.cell-conn-dropdown-role:hover {
+  background: color-mix(in srgb, var(--primary) 6%, transparent) !important;
+}
+
+.cell-conn-dropdown-role.active {
+  background: color-mix(in srgb, var(--primary) 12%, transparent) !important;
+  color: var(--primary) !important;
+}
