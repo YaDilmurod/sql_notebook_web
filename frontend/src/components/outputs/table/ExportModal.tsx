@@ -90,9 +90,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
     try {
       const response = await fetch(`${apiClient.API_BASE}/export`, {
         method: 'POST',
-        headers: {
+        headers: apiClient.getHeaders({
           'Content-Type': 'application/json'
-        },
+        }),
         signal: controller.signal,
         body: JSON.stringify({
           query,

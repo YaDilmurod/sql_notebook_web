@@ -198,6 +198,7 @@ async function withAutoReconnect<T>(fn: () => Promise<T>): Promise<T> {
 
 export const apiClient = {
   API_BASE,
+  getHeaders,
   setActiveConnectionString(connStr: string | null) {
     activeConnectionString = connStr;
   },
