@@ -8,7 +8,7 @@ import { buildSummaryQuery } from './engines/summary-engine';
 import { buildSchemaQuery, parseSchemaRows, buildConstraintQuery, parseConstraintRows } from './engines/schema-engine';
 import { connectionStore } from './services/connection-store';
 import { projectStore } from './services/project-store';
-import { cleanTrailingSemicolons } from './utils/sql-utils';
+import { cleanTrailingSemicolons, splitStatements } from './utils/sql-utils';
 import { parseFile, parseFileAllRows } from './utils/file-parser';
 import { stream } from 'hono/streaming';
 import * as fs from 'fs';
@@ -409,7 +409,19 @@ app.post('/execute', async (c) => {
   const start = performance.now();
   try {
     const driver = await getDriver(c);
-    const cleanQuery = cleanTrailingSemicolons(query);
+
+    // Split multi-statement queries and execute all but the last silently
+    const statements = splitStatements(query);
+    if (statements.length > 1) {
+      for (let i = 0; i < statements.length - 1; i++) {
+        const stmt = cleanTrailingSemicolons(statements[i]);
+        if (!stmt.trim()) continue;
+        await driver.executeRaw(stmt);
+      }
+    }
+
+    const mainQuery = statements.length > 0 ? statements[statements.length - 1] : query;
+    const cleanQuery = cleanTrailingSemicolons(mainQuery);
     const withoutComments = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '').trim();
     const isSelect = /^(SELECT|WITH|VALUES|TABLE|\()/i.test(withoutComments);
     
