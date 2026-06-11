@@ -48,7 +48,7 @@ export function useSchemaManager({ isConnected }: UseSchemaManagerProps) {
     const fullName = schemaName !== 'public' ? `${schemaName}.${tableName}` : tableName;
     
     const warningMsg = tableType === 'table' 
-      ? `Are you sure you want to drop the table "${fullName}"? This will permanently delete all data and dependent objects (CASCADE).`
+      ? `Are you sure you want to drop the table "${fullName}"? This will permanently delete all data.`
       : `Are you sure you want to drop the ${readableType} "${fullName}"?`;
 
     const confirmed = await confirm({

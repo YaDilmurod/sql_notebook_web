@@ -783,11 +783,11 @@ app.post('/drop-object', async (c) => {
     
     let dropQuery: string;
     if (tableType === 'materialized_view') {
-      dropQuery = `DROP MATERIALIZED VIEW IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
+      dropQuery = `DROP MATERIALIZED VIEW IF EXISTS "${escapedSchema}"."${escapedTable}"`;
     } else if (tableType === 'view') {
-      dropQuery = `DROP VIEW IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
+      dropQuery = `DROP VIEW IF EXISTS "${escapedSchema}"."${escapedTable}"`;
     } else if (tableType === 'table') {
-      dropQuery = `DROP TABLE IF EXISTS "${escapedSchema}"."${escapedTable}" CASCADE`;
+      dropQuery = `DROP TABLE IF EXISTS "${escapedSchema}"."${escapedTable}"`;
     } else {
       return c.json({ error: `Cannot drop object of type ${tableType}` }, 400);
     }

@@ -1017,7 +1017,7 @@ const SqlCell: React.FC<SqlCellProps> = ({
       {cell._outputData && !cell._outputData.error && (
         <div className="table-container" style={isIdeMode 
           ? { flex: 1, overflow: 'hidden', minHeight: 0, backgroundColor: 'var(--bg-surface)', display: 'flex', flexDirection: 'column' as const } 
-          : { maxHeight: '460px', overflow: 'hidden' }
+          : { maxHeight: '460px', display: 'flex', flexDirection: 'column' as const, overflow: 'hidden' }
         }>
           <DataTable 
             idx={(() => {
