@@ -24,9 +24,10 @@ import { getCaretCoordinates } from './caretHelper';
 import AutocompleteDropdown from './AutocompleteDropdown';
 import type { Suggestion } from './AutocompleteDropdown';
 import { getSqlFunctions } from '../sql-functions';
-import { highlightSql, highlightSqlWithSearch } from './sqlHighlighter';
-import { parseSqlAliases, isExpectingTable, formatErrorText } from './sqlParser';
+import { highlightSql, highlightSqlWithSearch, highlightSqlWithError } from './sqlHighlighter';
+import { parseSqlAliases, isExpectingTable, positionToLineCol, getErrorTokenRange, formatErrorWithPosition } from './sqlParser';
 import { useSearchContext } from '../../context/SearchContext';
+import '../../css/sql-error.css';
 
 interface SqlCellProps {
   cell: CellData;
@@ -47,6 +48,30 @@ const SqlCell: React.FC<SqlCellProps> = ({
   savedConnections = [], onShowHistory, prettifySql
 }) => {
   const [fkPreview, setFkPreview] = React.useState<{ schema: string, table: string, column: string, value: string } | null>(null);
+
+  // Error position highlighting state — cleared on text edit, synced from _outputData
+  const [errorHighlight, setErrorHighlight] = React.useState<{
+    position: number;
+    line: number;
+    col: number;
+    range: { start: number; end: number };
+  } | null>(null);
+  const errorDismissedRef = React.useRef(false);
+
+  // Sync error highlight from execution results
+  React.useEffect(() => {
+    const pos = cell._outputData?.errorPosition;
+    if (pos && cell._outputData?.error && !errorDismissedRef.current) {
+      const code = cell.content || '';
+      const { line, col } = positionToLineCol(code, pos);
+      const range = getErrorTokenRange(code, pos);
+      setErrorHighlight({ position: pos, line, col, range });
+    } else if (!cell._outputData?.error) {
+      setErrorHighlight(null);
+      errorDismissedRef.current = false;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cell._outputData?.errorPosition, cell._outputData?.error]);
   const { searchQuery, activeMatch } = useSearchContext();
   const isCellActiveMatch = activeMatch?.cellId === cell.id;
   const activeRange = isCellActiveMatch ? { start: activeMatch.matchStart, end: activeMatch.matchEnd } : null;
@@ -218,7 +243,10 @@ const SqlCell: React.FC<SqlCellProps> = ({
           {!isRunning && status?.type === 'error' && (
             <div className="ide-status-error" title={status.text}>
               <AlertCircle size={13} className="text-danger" />
-              <span className="ide-status-error-msg">{status.text || 'Query Execution Failed'}</span>
+              <span className="ide-status-error-msg">
+                {status.text || 'Query Execution Failed'}
+                {errorHighlight && ` (Line ${errorHighlight.line}, Col ${errorHighlight.col})`}
+              </span>
             </div>
           )}
           {!status && (
@@ -512,6 +540,11 @@ const SqlCell: React.FC<SqlCellProps> = ({
       if (first !== undefined) {
         localValuesRef.current.delete(first);
       }
+    }
+    // Clear error highlights on any text edit — old position is no longer valid
+    if (errorHighlight) {
+      setErrorHighlight(null);
+      errorDismissedRef.current = true;
     }
     updateCell(cell.id, c => ({ ...c, content: e.target.value }));
     checkAutocomplete(e.target);
@@ -906,7 +939,7 @@ const SqlCell: React.FC<SqlCellProps> = ({
             }}
           >
             {Array.from({ length: lineCount }).map((_, i) => (
-              <div key={i}>{i + 1}</div>
+              <div key={i} className={errorHighlight && errorHighlight.line === i + 1 ? 'sql-error-line-number' : undefined}>{i + 1}</div>
             ))}
           </div>
           <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
@@ -938,9 +971,11 @@ const SqlCell: React.FC<SqlCellProps> = ({
                 borderBottomRightRadius: hasOutput ? '0' : 'var(--border-radius-md)'
               }}
             >
-              {searchQuery && searchQuery.length >= 2
-                ? highlightSqlWithSearch(cell.content || '', searchQuery, activeRange)
-                : highlightSql(cell.content || '')}
+              {errorHighlight
+                ? highlightSqlWithError(cell.content || '', errorHighlight.range, searchQuery || undefined, activeRange)
+                : searchQuery && searchQuery.length >= 2
+                  ? highlightSqlWithSearch(cell.content || '', searchQuery, activeRange)
+                  : highlightSql(cell.content || '')}
             </pre>
             <textarea
               className="sqlnb-editor-textarea"
@@ -1042,7 +1077,11 @@ const SqlCell: React.FC<SqlCellProps> = ({
       {cell._outputData && cell._outputData.error && (
         <div 
           onClick={handleErrorContainerClick}
-          dangerouslySetInnerHTML={{ __html: formatErrorText(cell._outputData.error) }}
+          dangerouslySetInnerHTML={{ __html: formatErrorWithPosition(
+            cell._outputData.error,
+            cell._outputData.query || cell.content || '',
+            cell._outputData.errorPosition
+          ) }}
           style={isIdeMode ? {
             flex: 1,
             overflow: 'auto',

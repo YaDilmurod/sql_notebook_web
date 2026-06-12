@@ -384,3 +384,92 @@ export function getQueryAtCursor(sql: string, cursorIndex: number): string {
   return closestBlock.text;
 }
 
+/**
+ * Converts a 1-based character position to line and column numbers (both 1-based).
+ */
+export function positionToLineCol(code: string, position: number): { line: number; col: number } {
+  const pos = Math.min(Math.max(0, position - 1), code.length); // Convert to 0-based, clamp
+  const before = code.substring(0, pos);
+  const lines = before.split('\n');
+  return { line: lines.length, col: lines[lines.length - 1].length + 1 };
+}
+
+/**
+ * From a 1-based character position, finds the word/token boundaries to highlight.
+ * Returns 0-based { start, end } character offsets.
+ */
+export function getErrorTokenRange(code: string, position: number): { start: number; end: number } {
+  const pos = position - 1; // Convert to 0-based
+  
+  // If position is at or past end of input, return zero-width range at end
+  if (pos >= code.length) {
+    return { start: code.length, end: code.length };
+  }
+  
+  // If position points to whitespace, return a 1-char range
+  if (/\s/.test(code[pos])) {
+    return { start: pos, end: pos + 1 };
+  }
+
+  // Find word boundaries: expand outward from position
+  const isWordChar = (ch: string) => /[a-zA-Z0-9_]/.test(ch);
+  const isSymbol = (ch: string) => !isWordChar(ch) && !/\s/.test(ch);
+  
+  const charTest = isWordChar(code[pos]) ? isWordChar : isSymbol;
+  
+  let start = pos;
+  let end = pos;
+  
+  // Expand backward
+  while (start > 0 && charTest(code[start - 1])) start--;
+  // Expand forward
+  while (end < code.length && charTest(code[end])) end++;
+  
+  return { start, end };
+}
+
+/**
+ * Generates compiler-style HTML error output with position info and caret pointer.
+ * Falls back to formatErrorText() when no position is available.
+ */
+export function formatErrorWithPosition(
+  errorText: string,
+  code: string,
+  position: number | undefined
+): string {
+  if (!position || !code) {
+    return formatErrorText(errorText);
+  }
+
+  const { line, col } = positionToLineCol(code, position);
+  const lines = code.split('\n');
+  const errorLine = lines[line - 1] || '';
+  
+  // Build caret pointer
+  const range = getErrorTokenRange(code, position);
+  // Calculate token length on this line
+  const lineStartOffset = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
+  const tokenStartInLine = range.start - lineStartOffset;
+  const tokenEndInLine = Math.min(range.end - lineStartOffset, errorLine.length);
+  const caretLen = Math.max(1, tokenEndInLine - tokenStartInLine);
+  
+  // HTML-escape helper
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  
+  // Build the context snippet
+  const padding = ' '.repeat(Math.max(0, tokenStartInLine));
+  const carets = '^'.repeat(caretLen);
+  
+  // Format the error message with clickable DB links
+  const formattedError = formatErrorText(errorText);
+  
+  const html = `<span class="error-position-header">Line ${line}, Column ${col}</span>\n` +
+    `<div class="error-context-snippet">` +
+    `<code>${esc(errorLine)}</code>\n` +
+    `<span class="error-caret-pointer">${padding}${carets}</span>` +
+    `</div>\n` +
+    formattedError;
+
+  return html;
+}
+

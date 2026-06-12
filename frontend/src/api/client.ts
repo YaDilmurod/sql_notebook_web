@@ -42,6 +42,8 @@ export interface ExecuteResult {
   totalRowCount?: number;
   pid?: number;
   error?: string;
+  errorPosition?: number;  // 1-based character offset in cell content
+  errorCode?: string;      // PG error code (e.g. "42601")
   query?: string;
   currentSort?: { column: string; direction: 'ASC' | 'DESC' | null } | null;
 }

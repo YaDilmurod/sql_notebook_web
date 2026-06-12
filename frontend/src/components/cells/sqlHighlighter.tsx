@@ -158,3 +158,78 @@ export function highlightSqlWithSearch(
   });
 }
 
+export function highlightSqlWithError(
+  code: string, 
+  errorRange: { start: number; end: number } | null,
+  searchQuery?: string,
+  activeSearchRange?: { start: number; end: number } | null
+): React.ReactNode[] {
+  // Start with search-highlighted or plain syntax nodes
+  const baseNodes = searchQuery && searchQuery.length >= 2
+    ? highlightSqlWithSearch(code, searchQuery, activeSearchRange)
+    : highlightSql(code);
+  
+  if (!errorRange) return baseNodes;
+  
+  const { start: errStart, end: errEnd } = errorRange;
+  
+  // End-of-input: append a caret marker after the last node
+  if (errStart >= code.length) {
+    return [...baseNodes, <span key="eoi-marker" className="sql-error-eoi">{'\u200B'}</span>];
+  }
+  
+  let keyIdx = 0;
+  let globalOffset = 0;
+  
+  const processNode = (node: React.ReactNode): React.ReactNode => {
+    if (!React.isValidElement(node)) {
+      if (typeof node === 'string') globalOffset += node.length;
+      return node;
+    }
+    
+    const element = node as React.ReactElement<{ children?: React.ReactNode; className?: string }>;
+    const child = element.props.children;
+    
+    // If children is an array (from search highlighting), process recursively
+    if (Array.isArray(child)) {
+      const newChildren = child.map((c: React.ReactNode) => processNode(c));
+      return React.cloneElement(element, { key: `err-wrap-${keyIdx++}` }, ...newChildren);
+    }
+    
+    if (typeof child !== 'string') {
+      return node;
+    }
+    
+    const text = child;
+    const nodeStart = globalOffset;
+    const nodeEnd = nodeStart + text.length;
+    globalOffset = nodeEnd;
+    
+    // Check if this node overlaps with error range
+    if (nodeEnd <= errStart || nodeStart >= errEnd) {
+      return node; // No overlap
+    }
+    
+    // There's overlap — split the text
+    const parts: React.ReactNode[] = [];
+    const overlapStart = Math.max(0, errStart - nodeStart);
+    const overlapEnd = Math.min(text.length, errEnd - nodeStart);
+    
+    if (overlapStart > 0) {
+      parts.push(text.slice(0, overlapStart));
+    }
+    parts.push(
+      <mark key={`err-${keyIdx++}`} className="sql-error-token">
+        {text.slice(overlapStart, overlapEnd)}
+      </mark>
+    );
+    if (overlapEnd < text.length) {
+      parts.push(text.slice(overlapEnd));
+    }
+    
+    return React.cloneElement(element, { key: `err-split-${keyIdx++}` }, ...parts);
+  };
+  
+  return baseNodes.map(processNode);
+}
+

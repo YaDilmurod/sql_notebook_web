@@ -21,6 +21,7 @@
 
   --danger:            #f87171; /* Red 400 */
   --danger-light:      #7f1d1d; /* Red 900 */
+  --danger-underline:  rgba(248, 113, 113, 0.3);
 
   --warning:           #fbbf24; /* Amber 400 */
   --warning-light:     #78350f; /* Amber 900 */

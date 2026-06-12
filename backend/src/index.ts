@@ -407,17 +407,37 @@ app.get('/db-privileges', async (c) => {
 app.post('/execute', async (c) => {
   const { query, cellName, maxRows = 500, sortColumn, sortDirection, filterExpr, profile, profileColumn } = await c.req.json();
   const start = performance.now();
+  let mainQueryOffset = 0;
+  let wrapperPrefixLen = 0;
   try {
     const driver = await getDriver(c);
 
     // Split multi-statement queries and execute all but the last silently
     const statements = splitStatements(query);
+    mainQueryOffset = 0;
     if (statements.length > 1) {
+      let searchFrom = 0;
       for (let i = 0; i < statements.length - 1; i++) {
+        const stmtIdx = query.indexOf(statements[i].trim(), searchFrom);
         const stmt = cleanTrailingSemicolons(statements[i]);
-        if (!stmt.trim()) continue;
-        await driver.executeRaw(stmt);
+        if (!stmt.trim()) {
+          searchFrom = stmtIdx >= 0 ? stmtIdx + statements[i].trim().length : searchFrom;
+          continue;
+        }
+        try {
+          await driver.executeRaw(stmt);
+        } catch (rawErr: any) {
+          if (rawErr.position && stmtIdx >= 0) {
+            rawErr.position = String(Number(rawErr.position) + stmtIdx);
+          }
+          throw rawErr;
+        }
+        searchFrom = stmtIdx >= 0 ? stmtIdx + statements[i].trim().length : searchFrom;
       }
+      // Find offset of the main (last) statement
+      const lastStmt = statements[statements.length - 1].trim();
+      const lastIdx = query.indexOf(lastStmt, searchFrom);
+      if (lastIdx >= 0) mainQueryOffset = lastIdx;
     }
 
     const mainQuery = statements.length > 0 ? statements[statements.length - 1] : query;
@@ -463,6 +483,12 @@ app.post('/execute', async (c) => {
       finalQuery = buildSummaryQuery(finalQuery, columnTypes, profileColumn);
     }
     
+    wrapperPrefixLen = 0;
+    if (finalQuery !== cleanQuery) {
+      // The wrapper prepends "SELECT * FROM (\n" before the user's query
+      const prefixIdx = finalQuery.indexOf(cleanQuery);
+      if (prefixIdx > 0) wrapperPrefixLen = prefixIdx;
+    }
     
     const result = isSelect 
       ? await driver.executeSelect(finalQuery, maxRows)
@@ -495,8 +521,24 @@ app.post('/execute', async (c) => {
       pid: (result as any).pid,
     });
   } catch (err: any) {
-    
-    return c.json({ error: formatDbError(err), elapsedMs: performance.now() - start, query });
+    if (err.position != null) {
+      let pos = Number(err.position);
+      // Adjust for sort/filter wrapper prefix
+      if (wrapperPrefixLen > 0) {
+        pos -= wrapperPrefixLen;
+      }
+      // Adjust for multi-statement offset
+      pos += mainQueryOffset;
+      err.position = String(Math.max(1, pos));
+    }
+    const resp: any = { error: formatDbError(err), elapsedMs: performance.now() - start, query };
+    if (err.position != null) {
+      resp.errorPosition = Number(err.position);
+    }
+    if (err.code) {
+      resp.errorCode = err.code;
+    }
+    return c.json(resp);
   }
 });
 
