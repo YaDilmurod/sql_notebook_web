@@ -107,12 +107,7 @@ const TablePreviewModal: React.FC<TablePreviewModalProps> = ({ tableName, onClos
             {error}
           </div>
         )}
-        {!loading && data && data.rows && data.rows.length === 0 && (
-          <div style={{ padding: '24px', color: 'var(--text-muted)' }}>
-            No rows found
-          </div>
-        )}
-        {!loading && data && data.rows && data.rows.length > 0 && (
+        {!loading && data && data.rows && (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <style>{`
               #sqlnb-modal-body-table-preview .sqlnb-table-container {

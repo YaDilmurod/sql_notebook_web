@@ -180,12 +180,7 @@ const FkPreviewModal: React.FC<FkPreviewModalProps> = ({ schema: initialSchema, 
             {error}
           </div>
         )}
-        {!loading && data && data.rows && data.rows.length === 0 && (
-          <div style={{ padding: '24px', color: 'var(--text-muted)' }}>
-            No rows found
-          </div>
-        )}
-        {!loading && data && data.rows && data.rows.length > 0 && (
+        {!loading && data && data.rows && (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 
               DataTable expects to control its own scroll inside sqlnb-table-container.
